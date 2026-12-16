@@ -232,7 +232,7 @@ def offre():
 <div class="creation-lignes">
 <div class="ligne"><span>Pages</span><b>Jusqu'à {cr["pagesIncluses"]} pages</b></div>
 <div class="ligne"><span>Retours sur la maquette</span><b>{cr["retours"]} retours</b></div>
-<div class="ligne"><span>Mise en ligne</span><b>Sous {e(cr["delai"])}</b></div>
+<div class="ligne"><span>Livraison</span><b>Livré sous {e(cr["delai"])}</b></div>
 <p class="petit">{e(cr["delaiDetail"])}</p>
 <p class="petit">{e(cr["domaine"])}</p>
 </div>
@@ -260,7 +260,7 @@ def offre():
 ETAPES = [
     ("Échange et fiche client", "On échange par téléphone ou par email. Je note votre activité, vos services et ce que vous voulez montrer dans une fiche client."),
     ("Maquette et {retours} retours", "Je vous montre la maquette de votre site. Vous pouvez demander {retours} retours avant de la valider."),
-    ("Mise en ligne sous 48 h", "Une fois la maquette validée et tous vos textes et photos reçus, le site est en ligne sous {delai}."),
+    ("Livré sous {delai}", "Une fois la maquette validée et tous vos textes et photos reçus, votre site est livré et mis en ligne sous {delai}."),
     ("Suivi mensuel", "Hébergement et modifications chaque mois, selon la formule choisie. Sans durée minimale."),
 ]
 
@@ -268,7 +268,7 @@ ETAPES = [
 def etapes():
     li = []
     for n, (t, p) in enumerate(ETAPES, 1):
-        t = t.format(retours=O["creation"]["retours"])
+        t = t.format(retours=O["creation"]["retours"], delai=O["creation"]["delai"])
         p = p.format(retours=O["creation"]["retours"], delai=O["creation"]["delai"])
         li.append(f'<li><span class="etape-num" aria-hidden="true">{n}</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape {n} : </span>{e(t)}</h3><p>{e(p)}</p></div></li>')
     return "\n".join(li)
@@ -397,8 +397,8 @@ def page_accueil():
     nb = len(S["demos"])
     nombres = {1: "Une démo", 2: "Deux démos", 3: "Trois démos", 4: "Quatre démos"}
     titre_demos = nombres.get(nb, f"{nb} démos") + " à parcourir"
-    description = (f"{S['nom']}, {S['metier'].lower()} : site vitrine pour les professionnels, "
-                   f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France, à distance.")
+    description = (f"{S['nom']}, {S['metier'].lower()} : site vitrine pour professionnels, livré sous {O['creation']['delai']}. "
+                   f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
     jsonld = {
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
@@ -433,7 +433,7 @@ def page_accueil():
 <section class="hero" aria-labelledby="hero-titre">
 <div class="contenu">
 <div class="hero-texte">
-<h1 id="hero-titre">Un site vitrine professionnel pour votre entreprise, en ligne en quelques jours, partout en France</h1>
+<h1 id="hero-titre">Un site vitrine professionnel pour votre entreprise, livré sous {e(O["creation"]["delai"])}, partout en France</h1>
 <p class="hero-chapo">Site vitrine pour tous les professionnels : artisans, restaurants, commerces et bien d'autres.<span class="hero-chapo-suite"> Vos clients découvrent vos services, voient où vous intervenez et vous appellent en un geste, depuis leur téléphone.</span></p>
 <div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander un devis</a><a class="bouton" href="#demos">Voir les démos</a></div>
 <p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
@@ -574,7 +574,7 @@ def page_cgv():
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>
 </ul>
 <h2>4. Création du site</h2>
-<p>Mise en ligne sous {e(cr["delai"])}. {e(cr["delaiDetail"])} {e(cr["domaine"])}</p>
+<p>Livraison et mise en ligne sous {e(cr["delai"])}. {e(cr["delaiDetail"])} {e(cr["domaine"])}</p>
 <h2>5. Formules mensuelles</h2>
 <p>Une modification correspond à une image remplacée, ou à un texte de {m["caracteresMax"]} caractères maximum, ou à un prix. Elle est traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. {e(O["duree"])} La résiliation se fait par email à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
 <h2>6. Paiement</h2>

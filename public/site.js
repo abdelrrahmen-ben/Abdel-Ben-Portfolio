@@ -46,11 +46,11 @@ const SITE = {
     "tva": "TVA non applicable, art. 293 B du CGI",
     "creation": {
       "nom": "Création du site vitrine",
-      "prix": 500,
+      "prix": 990,
       "mention": "tarif de lancement",
       "pagesIncluses": 5,
       "retours": 2,
-      "delai": "48 h ouvrées",
+      "delai": "une semaine ouvrée",
       "delaiDetail": "Délai compté après validation de la maquette et réception de tous les textes et photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.",
       "domaine": "Le nom de domaine reste à la charge du client, à son nom."
     },
