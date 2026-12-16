@@ -175,7 +175,7 @@ def offre():
         rec_ordi = ' <span class="recommandee-mention">Recommandée</span>' if x["recommandee"] else ""
         comparatif_cols.append(f"""<div class="comparatif-col{rec_classe}"><div class="comparatif-tete"><p class="comparatif-nom">{e(x["nom"])}</p><p class="comparatif-prix">{euros(x["prixMois"])}</p><p class="petit">par mois</p>{rec_mobile}</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">{x["modifications"]}</div><div class="comparatif-cellule">{e(x["depannageCourt"])}</div></div>""")
         cartes.append(f"""<div class="carte formule{rec_classe}">
-<h3>{e(x["nom"])}{rec_ordi}</h3>
+<h4>{e(x["nom"])}{rec_ordi}</h4>
 <p class="formule-prix">{euros(x["prixMois"])} <span>par mois</span></p>
 <div class="formule-lignes">
 <div class="ligne"><span>Hébergement du site</span><b>Inclus</b></div>
@@ -534,7 +534,7 @@ def headers():
   Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
   Cross-Origin-Resource-Policy: same-origin
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
 
 /polices/*
   Cache-Control: public, max-age=31536000, immutable
