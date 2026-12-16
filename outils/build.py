@@ -72,6 +72,11 @@ def origine(adresse):
 
 # ---------------------------------------------------------------- morceaux communs
 
+def version_fichier(nom):
+    """8 caractères tirés du contenu : l'adresse change quand le fichier change, le navigateur oublie l'ancienne icône."""
+    return hashlib.sha256((PUBLIC / nom).read_bytes()).hexdigest()[:8]
+
+
 def tete(titre, description, chemin, index=True):
     canon = S["adresseWeb"].rstrip("/") + chemin
     robots = "" if index else '\n<meta name="robots" content="noindex">'
@@ -95,10 +100,10 @@ def tete(titre, description, chemin, index=True):
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{e(S["nom"])}, sites vitrines pour les professionnels, partout en France">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
+<link rel="icon" href="/favicon.ico?v={version_fichier('favicon.ico')}" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v={version_fichier('favicon.svg')}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v={version_fichier('apple-touch-icon.png')}">
+<link rel="manifest" href="/site.webmanifest?v={version_fichier('site.webmanifest')}">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>{STYLE}</style>
