@@ -1,0 +1,599 @@
+#!/usr/bin/env python3
+"""Génère le site Abdel Ben dans public/.
+
+Source unique : l'objet SITE de public/site.js (prix, délais, formules, démos, contact).
+Lancer :  python3 outils/build.py
+Il écrit : index.html, mentions-legales.html, confidentialite.html, 404.html,
+_headers (CSP + empreinte du script), _redirects, robots.txt, sitemap.xml.
+Ne jamais retoucher ces fichiers à la main : modifier site.js, style.css ou ce script, puis relancer.
+"""
+import base64
+import hashlib
+import html
+import json
+import re
+import sys
+from pathlib import Path
+from urllib.parse import urlparse
+
+RACINE = Path(__file__).resolve().parent.parent
+PUBLIC = RACINE / "public"
+COULEUR_THEME = "#F6F1E7"     # même valeur que --creme dans style.css
+COULEUR_ICONE = "#2D5D7B"     # même valeur que --bleu
+A_COMPLETER = '<span class="a-completer">[À COMPLÉTER]</span>'
+
+
+def lire_site():
+    js = (PUBLIC / "site.js").read_text(encoding="utf-8")
+    m = re.search(r"/\* SITE-DEBUT \*/\s*const SITE = (\{.*?\});\s*/\* SITE-FIN \*/", js, re.S)
+    if not m:
+        sys.exit("Erreur : bloc SITE introuvable entre SITE-DEBUT et SITE-FIN dans public/site.js")
+    try:
+        return json.loads(m.group(1))
+    except json.JSONDecodeError as e:
+        sys.exit(f"Erreur : le bloc SITE n'est pas du JSON valide ({e}).")
+
+
+S = lire_site()
+O = S["offre"]
+C = S["contact"]
+L = S["legal"]
+
+
+def e(texte):
+    """Échappe un texte pour le HTML, avec espaces insécables (« 48 h », « 16 h 30 », « 10 € »)."""
+    t = re.sub(r"(\d) (h|€|%)(?=[\s.,;:)]|$)", "\\1\u00a0\\2", str(texte))
+    t = re.sub(r"(\d\u00a0h) (\d)", "\\1\u00a0\\2", t)
+    return html.escape(t, quote=True)
+
+
+def v(valeur):
+    """Valeur de SITE, ou la mention [À COMPLÉTER] si elle est vide."""
+    return e(valeur) if str(valeur).strip() else A_COMPLETER
+
+
+def euros(n):
+    return f"{n:,}".replace(",", " ") + " €"
+
+
+def empreinte(fichier):
+    return "sha384-" + base64.b64encode(hashlib.sha384((PUBLIC / fichier).read_bytes()).digest()).decode()
+
+
+def origine(adresse):
+    u = urlparse(adresse)
+    return f"{u.scheme}://{u.netloc}" if u.scheme in ("http", "https") and u.netloc else ""
+
+
+# ---------------------------------------------------------------- morceaux communs
+
+def tete(titre, description, chemin, index=True):
+    canon = S["adresseWeb"].rstrip("/") + chemin
+    robots = "" if index else '\n<meta name="robots" content="noindex">'
+    return f"""<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(titre)}</title>
+<meta name="description" content="{e(description)}">{robots}
+<link rel="canonical" href="{e(canon)}">
+<meta name="theme-color" content="{COULEUR_THEME}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="{e(titre)}">
+<meta property="og:description" content="{e(description)}">
+<meta property="og:url" content="{e(canon)}">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/style.css?v={hashlib.sha256((PUBLIC / 'style.css').read_bytes()).hexdigest()[:8]}">
+<script src="/site.js" integrity="{empreinte('site.js')}" defer></script>
+</head>
+"""
+
+
+def lien_tel(texte_classe=""):
+    if C["telephone"] and C["telephoneLien"]:
+        return f'<a href="tel:{e(C["telephoneLien"])}"{texte_classe}>Téléphone {e(C["telephone"])}</a>'
+    return f'<span{texte_classe}>Téléphone {A_COMPLETER}</span>'
+
+
+def pied(legal=False):
+    if legal:
+        return """<footer class="pied pied-legal">
+<div class="contenu"><nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></nav></div>
+</footer>
+"""
+    return f"""<footer class="pied">
+<div class="contenu">
+<p class="petit pied-identite"><span>{e(S["nomLegal"])}, {e(S["statut"])}.</span> <span>SIRET : {v(L["siret"])}.</span> <span>Adresse : {v(L["adresse"])}.</span> <span>Téléphone : {v(C["telephone"])}.</span> <span>Médiateur : {v(L["mediateur"])}.</span></p>
+<nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></nav>
+</div>
+</footer>
+"""
+
+
+def entete_legale():
+    return f"""<body class="page-legale">
+<header class="entete"><div class="contenu"><a class="logo" href="/">{e(S["nom"])}</a><a class="bouton" href="/">Retour au site</a></div></header>
+"""
+
+
+# ---------------------------------------------------------------- accueil
+
+def apercu_hero():
+    return """<figure class="apercu">
+<div class="apercu-scene" aria-hidden="true">
+<div class="apercu-echelle">
+<div class="apercu-portable"><div class="ecran ecran-large">
+<div class="ecran-haut"><span class="ecran-marque">Plomberie Duval</span><span class="ecran-pastille">Appeler</span></div>
+<div class="ecran-hero"><span class="ecran-titre">Plombier chauffagiste à Metz</span><span class="ecran-sous">Dépannage, installation et entretien</span><span class="ecran-bouton">Demander une intervention</span></div>
+<div class="ecran-tuiles"><span>Dépannage</span><span>Chauffage</span><span>Salle de bain</span></div>
+</div></div>
+<div class="apercu-socle"></div>
+<div class="apercu-telephone"><div class="ecran ecran-mobile">
+<div class="ecran-haut">Plomberie Duval</div>
+<div class="ecran-hero"><span class="ecran-titre">Plombier chauffagiste à Metz</span><span class="ecran-trait"></span><span class="ecran-bouton">Appeler</span></div>
+<div class="ecran-blocs"><span></span><span></span><span></span></div>
+</div></div>
+</div>
+</div>
+<figcaption class="petit">Aperçu de la démo Plomberie Duval, entreprise fictive.</figcaption>
+</figure>"""
+
+
+def cartes_demos():
+    morceaux = []
+    for i, d in enumerate(S["demos"]):
+        if d.get("capture"):
+            image = f'<img src="{e(d["capture"])}" alt="Page d\'accueil du site de démonstration {e(d["titre"])}" width="660" height="412" loading="lazy" decoding="async">'
+        else:
+            image = '<span>Capture à venir</span>'
+        morceaux.append(f"""<article class="carte-demo">
+<div class="carte-image">{image}<span class="etiquette">Entreprise fictive</span></div>
+<div class="carte-corps">
+<h3>{e(d["titre"])}, {e(d["ville"])}</h3>
+<p class="petit">{e(d["metier"])}</p>
+<p class="carte-texte">{e(d["description"])}</p>
+<a class="bouton" href="{e(d["adresse"] or '#demos')}" data-demo-ouvrir="{i}" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> {e(d["titre"])}</span></a>
+</div>
+</article>""")
+    for _ in range(S.get("demosAVenir", 0)):
+        morceaux.append('<div class="carte-avenir">Prochaine démo bientôt</div>')
+    return "\n".join(morceaux)
+
+
+def offre():
+    cr = O["creation"]
+    f = O["formules"]
+    comparatif_cols = []
+    cartes = []
+    for x in f:
+        rec_classe = " recommandee" if x["recommandee"] else ""
+        rec_mobile = '<p class="recommandee-mention">Recommandée</p>' if x["recommandee"] else ""
+        rec_ordi = ' <span class="recommandee-mention">Recommandée</span>' if x["recommandee"] else ""
+        comparatif_cols.append(f"""<div class="comparatif-col{rec_classe}"><div class="comparatif-tete"><p class="comparatif-nom">{e(x["nom"])}</p><p class="comparatif-prix">{euros(x["prixMois"])}</p><p class="petit">par mois</p>{rec_mobile}</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">{x["modifications"]}</div><div class="comparatif-cellule">{e(x["depannageCourt"])}</div></div>""")
+        cartes.append(f"""<div class="carte formule{rec_classe}">
+<h3>{e(x["nom"])}{rec_ordi}</h3>
+<p class="formule-prix">{euros(x["prixMois"])} <span>par mois</span></p>
+<div class="formule-lignes">
+<div class="ligne"><span>Hébergement du site</span><b>Inclus</b></div>
+<div class="ligne"><span>Modifications par mois</span><b>{x["modifications"]}</b></div>
+<div class="ligne"><span>Dépannage sous {e(O["delaiDepannage"])}</span><b>{e(x["depannage"])}</b></div>
+</div>
+</div>""")
+    m = O["modification"]
+    mp = O["modificationEnPlus"]
+    pp = O["pageEnPlus"]
+    return f"""<section id="offre" class="section" aria-labelledby="offre-titre">
+<div class="contenu">
+<h2 id="offre-titre">Mon offre</h2>
+<p class="intro">Réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
+
+<div class="carte creation">
+<div class="creation-tete">
+<h3>{e(cr["nom"])}</h3>
+<p class="prix-ligne"><span class="prix">{euros(cr["prix"])}</span> <span class="prix-mention">{e(cr["mention"])}</span></p>
+</div>
+<div class="creation-lignes">
+<div class="ligne"><span>Pages</span><b>Jusqu'à {cr["pagesIncluses"]} pages</b></div>
+<div class="ligne"><span>Retours sur la maquette</span><b>{cr["retours"]} retours</b></div>
+<div class="ligne"><span>Mise en ligne</span><b>Sous {e(cr["delai"])}</b></div>
+<p class="petit">{e(cr["delaiDetail"])}</p>
+<p class="petit">{e(cr["domaine"])}</p>
+</div>
+</div>
+
+<h3 class="formules-titre">Puis, chaque mois, une formule</h3>
+<div class="comparatif">
+<div class="comparatif-libelles" aria-hidden="true"><div class="comparatif-tete"></div><div class="comparatif-cellule">Hébergement du site</div><div class="comparatif-cellule">Modifications par mois</div><div class="comparatif-cellule">Dépannage sous {e(O["delaiDepannage"])}</div></div>
+{"".join(comparatif_cols)}
+</div>
+<div class="formules-cartes">
+{chr(10).join(cartes)}
+</div>
+
+<dl class="precisions">
+<div class="ligne"><dt>Une modification</dt><dd>Remplacer une image, ou modifier un texte de {m["caracteresMax"]} caractères maximum, ou changer un prix. Traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre.</dd></div>
+<div class="ligne"><dt>Modifications en plus</dt><dd>{euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois. Au-delà : sur devis.</dd></div>
+<div class="ligne ligne-bas"><dt>Page en plus</dt><dd>{euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</dd></div>
+<div class="ligne ligne-bas ligne-fin"><dt>Durée</dt><dd>{e(O["duree"])}</dd></div>
+</dl>
+</div>
+</section>"""
+
+
+ETAPES = [
+    ("Échange et fiche client", "On échange par téléphone ou par email. Je note votre activité, vos services et ce que vous voulez montrer dans une fiche client."),
+    ("Maquette et {retours} retours", "Je vous montre la maquette de votre site. Vous pouvez demander {retours} retours avant de la valider."),
+    ("Mise en ligne sous 48 h", "Une fois la maquette validée et tous vos textes et photos reçus, le site est en ligne sous {delai}."),
+    ("Suivi mensuel", "Hébergement et modifications chaque mois, selon la formule choisie. Sans durée minimale."),
+]
+
+
+def etapes():
+    li = []
+    for n, (t, p) in enumerate(ETAPES, 1):
+        t = t.format(retours=O["creation"]["retours"])
+        p = p.format(retours=O["creation"]["retours"], delai=O["creation"]["delai"])
+        li.append(f'<li><span class="etape-num" aria-hidden="true">{n}</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape {n} : </span>{e(t)}</h3><p>{e(p)}</p></div></li>')
+    return "\n".join(li)
+
+
+def formulaire():
+    cr = O["creation"]
+    pp = O["pageEnPlus"]
+    options = "".join(
+        f'<label class="option"><input type="radio" name="pages" value="{n}"><span>{n}</span></label>'
+        for n in range(1, cr["pagesIncluses"] + 1)
+    ) + f'<label class="option"><input type="radio" name="pages" value="plus"><span>Plus de {cr["pagesIncluses"]}</span></label>'
+    plans = []
+    for x in O["formules"]:
+        rec = ' <small>Recommandée</small>' if x["recommandee"] else ""
+        plans.append(f"""<label class="plan"><input type="radio" name="formule" value="{e(x["id"])}"><span class="plan-corps">
+<span class="plan-nom">{e(x["nom"])}{rec}</span>
+<span class="plan-prix">{euros(x["prixMois"])}</span><span class="petit">par mois</span>
+<span class="plan-intitule">Hébergement du site</span><span class="plan-valeur">Inclus</span>
+<span class="plan-intitule">Modifications par mois</span><span class="plan-valeur">{x["modifications"]}</span>
+<span class="plan-intitule">Dépannage sous {e(O["delaiDepannage"])}</span><span class="plan-valeur">{e(x["depannage"])}</span>
+</span></label>""")
+    endpoint = S["formulaire"]["endpoint"]
+    action = f' action="{e(endpoint)}"' if endpoint else ""
+    contacts = f'{lien_tel()}, {e(C["disponibiliteCourte"])}<br><a href="mailto:{e(C["email"])}">{e(C["email"])}</a>'
+    return f"""<section id="devis" class="section devis" aria-labelledby="devis-titre">
+<div class="contenu">
+<h2 id="devis-titre">Demander un devis</h2>
+<p class="intro">Trois questions rapides. Je vous réponds sous {e(C["delaiReponse"])}.</p>
+<div class="devis-grille">
+<div class="devis-gauche">
+<noscript><div class="alerte"><p class="alerte-titre">Le formulaire a besoin de JavaScript.</p><p>Écrivez-moi à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a> ou appelez-moi : {lien_tel()}.</p></div></noscript>
+<form id="devis-form" class="carte devis-form" method="post"{action} novalidate aria-labelledby="devis-titre">
+<p id="etape-libelle" class="etape-libelle" tabindex="-1">Étape 1 sur 3 : votre projet</p>
+<div id="etape-progression" class="progression" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1" aria-label="Progression du formulaire"><div id="etape-barre" class="progression-barre"></div></div>
+
+<div class="etape etape-1">
+<div class="champ-bloc"><label class="libelle" for="activite">Votre activité</label><input id="activite" name="activite" class="champ" data-champ="activite" type="text" autocomplete="organization-title" placeholder="Par exemple : plombier chauffagiste…" aria-describedby="activite-erreur"><p id="activite-erreur" class="message-erreur" hidden></p></div>
+<fieldset data-champ="pages" aria-describedby="pages-note pages-erreur"><legend class="libelle">Nombre de pages souhaité</legend>
+<div class="options">{options}</div>
+<p id="pages-note" class="petit options-note">Au-delà de {cr["pagesIncluses"]} pages : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois pour chaque page en plus.</p>
+<p id="pages-erreur" class="message-erreur" hidden></p></fieldset>
+<div class="devis-actions devis-actions-seul"><button type="button" class="bouton bouton-plein" data-etape-suivante>Continuer</button></div>
+</div>
+
+<div class="etape etape-2">
+<fieldset data-champ="formule" aria-describedby="formule-erreur"><legend class="libelle">Formule mensuelle</legend>
+<div class="plans">{"".join(plans)}</div>
+<p id="formule-erreur" class="message-erreur" hidden></p></fieldset>
+<div class="devis-actions"><button type="button" class="bouton" data-etape-precedente>Retour</button><button type="button" class="bouton bouton-plein" data-etape-suivante>Continuer</button></div>
+</div>
+
+<div class="etape etape-3">
+<div id="devis-alerte" class="alerte" role="alert" tabindex="-1" hidden></div>
+<div class="champ-bloc"><label class="libelle" for="nom">Nom</label><input id="nom" name="nom" class="champ" data-champ="nom" type="text" autocomplete="name" aria-describedby="nom-erreur"><p id="nom-erreur" class="message-erreur" hidden></p></div>
+<div class="champ-bloc"><label class="libelle" for="entreprise">Entreprise</label><input id="entreprise" name="entreprise" class="champ" data-champ="entreprise" type="text" autocomplete="organization" aria-describedby="entreprise-erreur"><p id="entreprise-erreur" class="message-erreur" hidden></p></div>
+<div class="champ-bloc"><label class="libelle" for="contact">Téléphone ou email</label><input id="contact" name="contact" class="champ" data-champ="contact" type="text" autocomplete="email" spellcheck="false" aria-describedby="contact-erreur"><p id="contact-erreur" class="message-erreur" hidden></p></div>
+<div class="champ-bloc"><label class="libelle" for="projet">Votre projet en une phrase <span class="libelle-facultatif">(facultatif)</span></label><textarea id="projet" name="projet" class="champ" rows="2"></textarea></div>
+<div class="piege" aria-hidden="true"><label for="site_web">Ne pas remplir ce champ</label><input id="site_web" name="site_web" type="text" tabindex="-1" autocomplete="off"></div>
+<p class="petit info-donnees">Vos informations servent uniquement à vous répondre. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+<div class="devis-actions"><button type="button" class="bouton" data-etape-precedente>Retour</button><button id="devis-envoyer" type="submit" class="bouton bouton-plein" disabled>Envoyer ma demande</button></div>
+<div id="devis-statut" role="status" hidden><div class="attente"><span></span></div><p class="petit statut-texte">Ne fermez pas la page, l'envoi prend quelques secondes.</p></div>
+</div>
+</form>
+<div id="devis-envoye" class="carte devis-envoye" role="status" tabindex="-1" hidden>
+<h3>Demande envoyée</h3>
+<p>Merci. <b>Je vous rappelle sous {e(C["delaiReponse"])}.</b></p>
+<p>Vous recevrez aussi un devis détaillé par email. Si vous préférez écrire : <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
+<a class="bouton" href="/">Retour à l'accueil</a>
+</div>
+<template id="tpl-alerte-erreur"><p class="alerte-titre">Erreur : l'envoi n'a pas abouti.</p><p>Vos réponses sont toujours dans le formulaire. Réessayez, ou contactez-moi directement :</p><p class="alerte-contacts">{contacts}</p></template>
+<template id="tpl-alerte-non-branche"><p class="alerte-titre">Le formulaire n'est pas encore branché : votre demande n'a pas été envoyée.</p><p>Vos réponses sont toujours dans le formulaire. En attendant, contactez-moi directement :</p><p class="alerte-contacts">{contacts}</p></template>
+</div>
+<aside class="devis-droite" aria-label="Estimation et contact">
+<div class="carte estimation" aria-live="polite">
+<p id="estimation-texte" class="estimation-texte">Estimation : {euros(cr["prix"])}, formule mensuelle à choisir</p>
+<p class="petit">Estimation indicative. Je vous envoie un devis détaillé par email.</p>
+</div>
+<div class="parler">
+<p class="parler-titre">Vous préférez parler ?</p>
+<p class="parler-tel">{lien_tel()}</p>
+<p class="parler-dispo">{e(C["disponibilite"])}</p>
+<p class="parler-email"><a href="mailto:{e(C["email"])}">{e(C["email"])}</a></p>
+<p class="petit">Réponse sous {e(C["delaiReponse"])}</p>
+</div>
+</aside>
+</div>
+</div>
+</section>"""
+
+
+def fenetre_demo():
+    return """<dialog id="fenetre-demo" class="fenetre-demo" aria-labelledby="fd-titre" aria-describedby="fd-mention">
+<div class="fd-tete">
+<div class="fd-tete-texte"><p id="fd-titre" class="fd-titre">Démonstration</p><p id="fd-mention" class="fd-mention">Démonstration, entreprise fictive</p></div>
+<div class="fd-vues" role="group" aria-label="Affichage de la démo"><button type="button" data-fd-vue="telephone" aria-pressed="false">Téléphone</button><button type="button" data-fd-vue="ordinateur" aria-pressed="true">Ordinateur</button></div>
+<div class="fd-pas"><button type="button" class="bouton" data-fd-pas="-1">Démo précédente</button><button type="button" class="bouton" data-fd-pas="1">Démo suivante</button></div>
+<a class="bouton fd-onglet" data-fd-onglet target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a>
+<button type="button" class="bouton fd-fermer" data-fd-fermer>Fermer <span aria-hidden="true">×</span></button>
+</div>
+<div class="fd-outils"><button type="button" class="bouton" data-fd-pas="-1">Précédente</button><button type="button" class="bouton" data-fd-pas="1">Suivante</button><a class="bouton fd-onglet" data-fd-onglet target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
+<div class="fd-corps">
+<div class="fd-cadre" data-vue="ordinateur">
+<div class="fd-barre" aria-hidden="true"><div class="fd-adresse"></div></div>
+<div class="fd-zone"></div>
+</div>
+</div>
+</dialog>
+<template id="tpl-fd-chargement"><div class="fd-chargement" role="status"><div class="fd-chargement-barre"><span></span></div>Chargement de la démo…</div></template>
+<template id="tpl-fd-indisponible"><div class="fd-indisponible">
+<div class="fd-banniere" role="status"><div class="fd-banniere-texte"><p class="fd-banniere-titre">La démo ne peut pas s'afficher ici.</p><p>Voici une capture complète à faire défiler. Vous pouvez aussi ouvrir la vraie démo dans un nouvel onglet.</p><p class="fd-sans-adresse" hidden>Adresse de la démo pas encore en ligne.</p></div>
+<a class="bouton bouton-plein" data-fd-onglet-banniere target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
+<div class="fd-capture" tabindex="0" aria-label="Capture de la démo, à faire défiler"><p class="fd-capture-texte"></p></div>
+</div></template>"""
+
+
+def barre_action():
+    if C["telephone"] and C["telephoneLien"]:
+        principal = f'<a class="bouton bouton-plein" href="tel:{e(C["telephoneLien"])}">Appeler</a>'
+    else:
+        principal = f'<a class="bouton bouton-plein" href="mailto:{e(C["email"])}">Écrire</a>'
+    return f'<div class="barre-action">{principal}<a class="bouton" href="#devis">Devis</a></div>'
+
+
+def page_accueil():
+    nb = len(S["demos"])
+    nombres = {1: "Une démo", 2: "Deux démos", 3: "Trois démos", 4: "Quatre démos"}
+    titre_demos = nombres.get(nb, f"{nb} démos") + " à parcourir"
+    description = (f"{S['nom']}, {S['metier'].lower()} : site vitrine pour les professionnels, "
+                   f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France, à distance.")
+    jsonld = {
+        "@context": "https://schema.org",
+        "@type": "ProfessionalService",
+        "name": S["nom"],
+        "description": description,
+        "url": S["adresseWeb"],
+        "email": C["email"],
+        "areaServed": {"@type": "Country", "name": "France"},
+        "founder": {"@type": "Person", "name": S["nomLegal"]},
+    }
+    if C["telephoneLien"]:
+        jsonld["telephone"] = C["telephoneLien"]
+    return tete(f"{S['nom']}, création de site vitrine pour professionnels", description, "/") + f"""<body>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<header class="entete">
+<div class="contenu">
+<a class="logo" href="/">{e(S["nom"])}</a>
+<nav class="nav" aria-label="Menu principal"><a class="nav-lien" href="#demos">Démos</a><a class="nav-lien" href="#offre">Offre</a><a class="nav-lien" href="#devis">Devis</a><a class="bouton bouton-plein" href="#devis">Demander un devis</a></nav>
+</div>
+</header>
+<main id="contenu">
+<section class="hero" aria-labelledby="hero-titre">
+<div class="contenu">
+<div class="hero-texte">
+<h1 id="hero-titre">Un site professionnel pour votre entreprise, en ligne en quelques jours, partout en France</h1>
+<p class="hero-chapo">Site vitrine pour tous les professionnels : artisans, restaurants, commerces et bien d'autres.<span class="hero-chapo-suite"> Vos clients découvrent vos services, voient où vous intervenez et vous appellent en un geste, depuis leur téléphone.</span></p>
+<div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander un devis</a><a class="bouton" href="#demos">Voir les démos</a></div>
+<p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
+</div>
+{apercu_hero()}
+</div>
+</section>
+
+<section id="demos" class="section section-papier demos" aria-labelledby="demos-titre">
+<div class="contenu demos-tete">
+<div><h2 id="demos-titre">{e(titre_demos)}</h2><p class="demos-intro">Faites défiler chaque site comme le ferait un visiteur de votre futur client. Site de démonstration, entreprise fictive.</p></div>
+<div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div>
+</div>
+<div class="contenu contenu-piste">
+<div id="demos-piste" class="demos-piste" tabindex="0" aria-label="Liste des démos, défilement horizontal">
+{cartes_demos()}
+</div>
+<div class="demos-pied"><span id="demos-compteur" class="petit" aria-live="polite">Démo 1 sur {nb}</span><div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div></div>
+</div>
+</section>
+
+{offre()}
+
+<section class="section section-papier" aria-labelledby="etapes-titre">
+<div class="contenu">
+<h2 id="etapes-titre">Comment ça se passe</h2>
+<ol class="etapes-liste">
+{etapes()}
+</ol>
+</div>
+</section>
+
+<section class="section qui" aria-labelledby="qui-titre">
+<div class="contenu">
+<h2 id="qui-titre">Qui je suis</h2>
+<div class="qui-texte">
+<p class="qui-accroche">Je m'appelle {e(S["nomLegal"])}, on m'appelle Abdel. Je crée des sites vitrines pour tous les professionnels (artisans, restaurants, commerces et bien d'autres), partout en France, à distance.</p>
+<p class="qui-suite">Je débute : mes deux démos montrent ma façon de travailler. Vous parlez directement à la personne qui fait votre site, du premier appel au suivi mensuel.</p>
+</div>
+</div>
+</section>
+
+{formulaire()}
+</main>
+{pied()}
+{barre_action()}
+{fenetre_demo()}
+<script type="application/ld+json">{json.dumps(jsonld, ensure_ascii=False)}</script>
+</body>
+</html>
+"""
+
+
+# ---------------------------------------------------------------- pages légales
+
+def page_mentions():
+    return tete(f"Mentions légales, {S['nom']}", f"Mentions légales du site {S['adresseWeb'].replace('https://', '')} : éditeur, hébergeur, médiation, propriété intellectuelle.", "/mentions-legales") + entete_legale() + f"""<main class="legal">
+<h1>Mentions légales</h1>
+<p>Dernière mise à jour : {v(L["miseAJour"])}</p>
+<h2>Éditeur du site</h2>
+<p>{e(S["nomLegal"])}, {e(S["statut"])} (auto-entrepreneur).<br>SIRET : {v(L["siret"])}<br>Adresse : {v(L["adresse"])}<br>Téléphone : {v(C["telephone"])}<br>Email : <a href="mailto:{e(C["email"])}">{e(C["email"])}</a></p>
+<p>{e(O["tva"])}.</p>
+<h2>Directeur de la publication</h2>
+<p>{e(S["nomLegal"])}.</p>
+<h2>Hébergeur du site</h2>
+<p>Nom : {v(L["hebergeurNom"])}<br>Adresse : {v(L["hebergeurAdresse"])}<br>Téléphone : {v(L["hebergeurTelephone"])}</p>
+<h2>Médiation de la consommation</h2>
+<p>Médiateur : {v(L["mediateur"])}</p>
+<h2>Propriété intellectuelle</h2>
+<p>Les textes et la mise en page de ce site sont la propriété de {e(S["nomLegal"])}. Polices Archivo et Source Serif 4 : licence SIL Open Font License 1.1. Les deux démos présentées sur ce site sont des sites de démonstration : les entreprises qu'elles montrent sont fictives.</p>
+<h2>Données personnelles</h2>
+<p>Les informations envoyées par le formulaire de devis servent uniquement à répondre à la demande. Le détail figure dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+</main>
+""" + pied(legal=True) + "</body>\n</html>\n"
+
+
+def page_confidentialite():
+    origines = sorted({origine(d["adresse"]) for d in S["demos"] if origine(d["adresse"])})
+    demos_txt = ", ".join(origines) if origines else A_COMPLETER
+    return tete(f"Confidentialité, {S['nom']}", "Politique de confidentialité : données du formulaire de devis, durée de conservation, vos droits. Aucun cookie, aucune mesure d'audience.", "/confidentialite") + entete_legale() + f"""<main class="legal">
+<h1>Politique de confidentialité</h1>
+<p>Dernière mise à jour : {v(L["miseAJour"])}</p>
+<h2>Responsable du traitement</h2>
+<p>{e(S["nomLegal"])}, {e(S["statut"])}. Adresse : {v(L["adresse"])}. Contact pour vos données : <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
+<h2>Données collectées et pourquoi</h2>
+<div class="tableau-defile"><table>
+<thead><tr><th scope="col">Traitement</th><th scope="col">Données</th><th scope="col">Base légale</th><th scope="col">Durée</th></tr></thead>
+<tbody>
+<tr><td>Répondre à une demande de devis (formulaire en 3 étapes)</td><td>Activité, nombre de pages, formule choisie, nom, entreprise, téléphone ou email, description du projet (facultative)</td><td>Mesures précontractuelles prises à votre demande (art. 6.1.b du RGPD)</td><td>3 ans après le dernier contact sans suite ; si vous devenez client, durée du contrat puis délais légaux</td></tr>
+<tr><td>Gestion des clients, devis et factures</td><td>Identité, coordonnées, éléments du devis et des factures</td><td>Contrat ; obligation légale</td><td>Durée du contrat + 5 ans ; pièces comptables 10 ans</td></tr>
+<tr><td>Sécurité du site (journaux techniques de l'hébergeur)</td><td>Adresse IP, date, page demandée, navigateur</td><td>Intérêt légitime (sécurité du site)</td><td>{A_COMPLETER} (durée fixée par l'hébergeur)</td></tr>
+</tbody>
+</table></div>
+<h2>Caractère obligatoire</h2>
+<p>L'activité, le nombre de pages, la formule, le nom, l'entreprise et un téléphone ou un email sont nécessaires pour vous répondre. La description du projet est facultative.</p>
+<h2>Destinataires</h2>
+<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
+<h2>Transferts hors de l'Union européenne</h2>
+<p>L'hébergeur peut traiter des données hors de l'Union européenne : {A_COMPLETER} (garantie applicable, par exemple certification Data Privacy Framework ou clauses contractuelles types de la Commission européenne).</p>
+<h2>Fenêtre de démonstration</h2>
+<p>Le bouton « Parcourir la démo » ouvre, dans une fenêtre de ce site, un site de démonstration d'entreprise fictive hébergé à une autre adresse ({demos_txt}). Le site de démonstration est chargé seulement quand vous ouvrez cette fenêtre : votre navigateur contacte alors son hébergeur (adresse IP, page demandée). Le lien « Ouvrir dans un nouvel onglet » vous fait quitter ce site.</p>
+<h2>Cookies et traceurs</h2>
+<p>Ce site ne dépose aucun cookie publicitaire, de mesure d'audience ou de réseau social, et n'utilise aucun traceur nécessitant votre consentement. Les polices, images et scripts sont servis depuis ce domaine : aucune donnée n'est transmise à des tiers pendant votre visite, hors l'hébergeur et, si vous l'ouvrez, la fenêtre de démonstration. C'est pourquoi aucun bandeau de cookies ne s'affiche. Si cela change, un outil de choix vous sera proposé avant tout dépôt.</p>
+<h2>Vos droits</h2>
+<p>Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement, en limiter l'usage, demander leur portabilité et définir des directives après votre décès. Écrivez à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a> ; réponse sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr, 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07).</p>
+<h2>Sécurité</h2>
+<p>Le site est servi en HTTPS, avec une politique de sécurité du contenu stricte. Les demandes reçues ne sont accessibles qu'à {e(S["nomLegal"])}.</p>
+<h2>Liens externes</h2>
+<p>Un clic sur un lien téléphone, email ou vers un autre site vous fait quitter ce site ; le service concerné applique sa propre politique.</p>
+</main>
+""" + pied(legal=True) + "</body>\n</html>\n"
+
+
+def page_404():
+    return tete(f"Page introuvable, {S['nom']}", "Cette page n'existe pas.", "/404", index=False) + entete_legale() + """<main class="legal">
+<h1>Page introuvable</h1>
+<p>Cette adresse ne correspond à aucune page du site.</p>
+<p><a class="bouton bouton-plein" href="/">Retour à l'accueil</a></p>
+</main>
+""" + pied(legal=True) + "</body>\n</html>\n"
+
+
+# ---------------------------------------------------------------- fichiers Cloudflare Pages
+
+def headers():
+    demos = sorted({origine(d["adresse"]) for d in S["demos"] if origine(d["adresse"]) and d.get("integrable")})
+    frame_src = " ".join(demos) if demos else "'none'"
+    ep = origine(S["formulaire"]["endpoint"])
+    connect = "'self'" + (f" {ep}" if ep else "")
+    form_action = "'self'" + (f" {ep}" if ep else "")
+    csp = (f"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+           f"connect-src {connect}; frame-src {frame_src}; form-action {form_action}; "
+           f"base-uri 'none'; object-src 'none'; frame-ancestors 'none'; manifest-src 'self'; upgrade-insecure-requests")
+    return f"""# Généré par outils/build.py : ne pas modifier à la main.
+# Format Cloudflare Pages : https://developers.cloudflare.com/pages/configuration/headers/
+/*
+  Content-Security-Policy: {csp}
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), interest-cohort=()
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Resource-Policy: same-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+/polices/*
+  Cache-Control: public, max-age=31536000, immutable
+"""
+
+
+def redirects():
+    return """# Généré par outils/build.py. Format : https://developers.cloudflare.com/pages/configuration/redirects/
+/index.html / 301
+"""
+
+
+def controles(pages):
+    erreurs = []
+    for nom, contenu in pages.items():
+        if not nom.endswith(".html"):
+            continue
+        if len(re.findall(r"<h1[\s>]", contenu)) != 1:
+            erreurs.append(f"{nom} : il faut exactement un h1")
+        if re.search(r'\sstyle="', contenu):
+            erreurs.append(f"{nom} : attribut style= interdit par la CSP")
+        if re.search(r"<script(?![^>]*(src=|application/ld\+json))", contenu):
+            erreurs.append(f"{nom} : script en ligne interdit par la CSP")
+        titre = re.search(r"<title>(.*?)</title>", contenu).group(1)
+        if len(html.unescape(titre)) > 60:
+            erreurs.append(f"{nom} : title > 60 caractères")
+        desc = re.search(r'name="description" content="(.*?)"', contenu).group(1)
+        if len(html.unescape(desc)) > 155:
+            erreurs.append(f"{nom} : description > 155 caractères ({len(html.unescape(desc))})")
+        if "fonts.googleapis" in contenu or "fonts.gstatic" in contenu:
+            erreurs.append(f"{nom} : appel à Google Fonts interdit")
+    for ligne in pages["_headers"].splitlines():
+        if len(ligne) > 2000:
+            erreurs.append("_headers : ligne > 2000 caractères (limite Cloudflare)")
+    if erreurs:
+        sys.exit("Génération arrêtée :\n- " + "\n- ".join(erreurs))
+
+
+def main():
+    favicon = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="{COULEUR_ICONE}"/><text x="16" y="22" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#FFFBF5" text-anchor="middle">AB</text></svg>\n'
+    adresse = S["adresseWeb"].rstrip("/")
+    pages = {
+        "index.html": page_accueil(),
+        "mentions-legales.html": page_mentions(),
+        "confidentialite.html": page_confidentialite(),
+        "404.html": page_404(),
+        "_headers": headers(),
+        "_redirects": redirects(),
+        "favicon.svg": favicon,
+        "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {adresse}/sitemap.xml\n",
+        "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+                       + "".join(f"  <url><loc>{adresse}{p}</loc></url>\n" for p in ("/", "/mentions-legales", "/confidentialite"))
+                       + "</urlset>\n",
+    }
+    controles(pages)
+    for nom, contenu in pages.items():
+        (PUBLIC / nom).write_text(contenu, encoding="utf-8")
+    print("Site généré dans public/ :", ", ".join(pages))
+
+
+if __name__ == "__main__":
+    main()

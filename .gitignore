@@ -1,0 +1,6 @@
+.DS_Store
+maquette du site/
+captures/
+.env*
+SECURITE-CONFORMITE.md
+__pycache__/

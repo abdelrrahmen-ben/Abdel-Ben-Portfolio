@@ -1,0 +1,50 @@
+# Notes de construction — site Abdel Ben (abdelben.fr)
+
+## Comment ça marche
+- **Source unique** : l'objet `SITE` en tête de `public/site.js` (prix, délais, formules, démos, contact, adresse d'envoi du formulaire). Chaîne vide `""` = affiché « [À COMPLÉTER] ».
+- **Génération** : `python3 outils/build.py` réécrit `public/index.html`, `mentions-legales.html`, `confidentialite.html`, `404.html`, `_headers`, `_redirects`, `robots.txt`, `sitemap.xml`, `favicon.svg`. Ne jamais retoucher ces fichiers à la main.
+- **Tester** : `python3 outils/serveur.py` puis http://localhost:8000 (imite Cloudflare : adresses sans `.html` + en-têtes de `_headers`, CSP comprise).
+- **Réglages visuels** : uniquement dans `:root` de `public/style.css`.
+
+## Pourquoi pas le moteur `modele/` du skill site-artisan
+Le moteur génère un site d'artisan multi-pages (services, communes, blog, Vercel) : trop spécifique pour une page unique. J'ai gardé sa méthode (SITE → build.py → HTML, contrôles avant écriture, CSP générée) dans une structure statique simple.
+
+## Cloudflare Pages : réglage à faire une fois
+- Dans Cloudflare Pages → Paramètres de compilation : **Commande de compilation** vide (ou `python3 outils/build.py`), **Répertoire de sortie** : `public`.
+- Pourquoi `public/` : Cloudflare Pages n'a pas de fichier d'exclusion ; sans dossier de sortie, `outils/`, `maquette du site/` et `captures/` seraient en ligne.
+- Cloudflare redirige déjà `/page.html` → `/page` ; les liens du site utilisent donc `/mentions-legales` et `/confidentialite`. `_redirects` ajoute `/index.html` → `/` (301) comme demandé.
+- Format `_headers` / `_redirects` vérifié sur la documentation Cloudflare Pages (16/12/2026) : 100 règles d'en-têtes max, 2 000 caractères par ligne (contrôlé par build.py).
+
+## Règle à appliquer côté démos (pour que la fenêtre de démo les affiche)
+Aujourd'hui les démos envoient `X-Frame-Options: DENY` : la fenêtre affiche l'état « indisponible » (c'est l'état normal tant que rien n'est fait). Dans le dépôt **de chaque démo** (pas ici) :
+1. Supprimer l'en-tête `X-Frame-Options` (il ne sait pas autoriser un seul site).
+2. Dans la `Content-Security-Policy` de la démo, remplacer `frame-ancestors 'none'` (ou l'ajouter) par :
+   `frame-ancestors https://abdelben.fr`
+   (ajouter `https://www.abdelben.fr` seulement si le site est aussi servi sur www).
+   Sur Vercel (`vercel.json` de la démo), la valeur exacte de l'en-tête devient par exemple :
+   `"Content-Security-Policy": "...; frame-ancestors https://abdelben.fr"` et l'entrée `X-Frame-Options` est retirée.
+3. Ici, dans `SITE.demos` : remplir `adresse` (ex. `https://plomberie-duval.vercel.app`) et passer `integrable` à `true`, puis `python3 outils/build.py` : l'origine de la démo est ajoutée seule à `frame-src` de notre CSP.
+
+## Choix faits sans question (le plus simple)
+- **Point de rupture** : mise en page « ordinateur » à partir de 1024 px (64rem). Entre 390 et 1024 px : mise en page téléphone (la maquette ne montre que 390 et 1440).
+- **Téléphone vide** : le bouton « Appeler » de la barre du bas (téléphone) devient « Écrire » (lien email) tant que `SITE.contact.telephone` est vide ; partout ailleurs « Téléphone [À COMPLÉTER] » sans lien (pas de faux numéro `tel:+33000000000` de la maquette).
+- **Captures des démos** : aucune capture réelle disponible → les cartes affichent « Capture à venir » et la fenêtre « Capture d'écran de … à venir ». Mettre les fichiers webp dans `public/images/` et remplir `capture` (carte, 660×412) et `captureLongue` (page entière) dans `SITE.demos`.
+- **Adresse de démo vide** : « Ouvrir dans un nouvel onglet » est grisé et la fenêtre dit « Adresse de la démo pas encore en ligne ».
+- **Détection d'une démo bloquée** : impossible de lire une iframe d'un autre site. D'où le réglage `integrable` (false = « indisponible » directement) + délai de 10 s sans chargement → « indisponible ».
+- **iframe** : `sandbox="allow-scripts allow-same-origin"` (minimum pour que la démo fonctionne : scripts et polices de son propre domaine ; pas de formulaires, pas de fenêtres, pas de navigation du site parent), créée seulement à l'ouverture, `loading="lazy"`.
+- **Fenêtre** : élément `<dialog>` (Échap, fond inerte), piège à focus ajouté en JS, clic sur le voile = fermeture, défilement du fond bloqué, animation 180 ms coupée par `prefers-reduced-motion`.
+- **Formulaire** : aucune page ni formule présélectionnée (la maquette de la page montrait « 3 » et « 50 € » cochés à titre d'exemple ; la planche des états montre « formule à choisir »). Choix obligatoires avec message d'erreur.
+- **« Plus de 5 pages »** : estimation « à partir de 550 € + 55 € par mois » (une page en plus au minimum), calculée depuis `SITE.offre.pageEnPlus`.
+- **Endpoint vide** : à l'envoi, alerte « Le formulaire n'est pas encore branché : votre demande n'a pas été envoyée » + téléphone et email. Aucun succès simulé.
+- **Anti-spam** : champ piège caché + envoi en moins de 3 s ignoré (sans rien envoyer).
+- **Sans JavaScript** : les 3 étapes s'affichent l'une sous l'autre, bouton d'envoi désactivé, message avec email et téléphone.
+- **Script** : aucun script en ligne ; `site.js` chargé avec une empreinte SRI (`integrity="sha384-…"`) recalculée à chaque génération ; CSP `script-src 'self'`.
+- **Polices** : Archivo (latin, variable 500–700, fichier extrait de la maquette) et Source Serif 4 (latin, variable 400–600, téléchargée une fois depuis Google Fonts) dans `public/polices/`, licence OFL.
+- **Hébergeur** (mentions légales) : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis — à vérifier sur cloudflare.com/website-terms ; téléphone de l'hébergeur laissé `[À COMPLÉTER]`.
+- **Page 404** : ajoutée (pas dans la maquette), même gabarit que les mentions légales.
+- **Favicon** : carré bleu acier avec « AB » (pas dans la maquette).
+- **Domaine « environ 7 à 10 € par an »** : repris tel quel de la maquette.
+- Pas d'image de partage (og:image) : aucune image fournie.
+
+## Refus de propositions
+(vide pour l'instant)
