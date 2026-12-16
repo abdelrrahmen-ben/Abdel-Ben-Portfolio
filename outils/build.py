@@ -19,7 +19,6 @@ from urllib.parse import urlparse
 RACINE = Path(__file__).resolve().parent.parent
 PUBLIC = RACINE / "public"
 COULEUR_THEME = "#F6F1E7"     # même valeur que --creme dans style.css
-COULEUR_ICONE = "#2D5D7B"     # même valeur que --bleu
 A_COMPLETER = '<span class="a-completer">[À COMPLÉTER]</span>'
 IMAGE_PARTAGE = "/images/partage.jpg"   # créée par outils/image_partage.py
 LIENS_LEGAUX = '<a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cgv">CGV</a>'
@@ -96,7 +95,10 @@ def tete(titre, description, chemin, index=True):
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="{e(S["nom"])}, sites vitrines pour les professionnels, partout en France">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>{STYLE}</style>
@@ -140,7 +142,7 @@ def mediation_texte():
 
 def entete_legale():
     return f"""<body class="page-legale">
-<header class="entete"><div class="contenu"><a class="logo" href="/">{e(S["nom"])}</a><a class="bouton" href="/">Retour au site</a></div></header>
+<header class="entete"><div class="contenu"><a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a><a class="bouton" href="/">Retour au site</a></div></header>
 """
 
 
@@ -418,7 +420,7 @@ def page_accueil():
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 <header class="entete">
 <div class="contenu">
-<a class="logo" href="/">{e(S["nom"])}</a>
+<a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a>
 <nav class="nav" aria-label="Menu principal"><a class="nav-lien" href="#demos">Démos</a><a class="nav-lien" href="#offre">Offre</a><a class="nav-lien" href="#devis">Devis</a><a class="bouton bouton-plein" href="#devis">Demander un devis</a></nav>
 </div>
 </header>
@@ -658,7 +660,6 @@ def controles(pages):
 
 
 def main():
-    favicon = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="{COULEUR_ICONE}"/><text x="16" y="22" font-family="Arial,sans-serif" font-size="15" font-weight="700" fill="#FFFBF5" text-anchor="middle">AB</text></svg>\n'
     adresse = S["adresseWeb"].rstrip("/")
     pages = {
         "index.html": page_accueil(),
@@ -668,7 +669,6 @@ def main():
         "404.html": page_404(),
         "_headers": headers(),
         "_redirects": redirects(),
-        "favicon.svg": favicon,
         "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {adresse}/sitemap.xml\n",
         "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
                        + "".join(f"  <url><loc>{adresse}{p}</loc><lastmod>{AUJOURDHUI}</lastmod></url>\n" for p in ("/", "/mentions-legales", "/confidentialite", "/cgv"))

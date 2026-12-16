@@ -63,7 +63,7 @@
   --t-prix-formule: 26px;
   --t-etape: 40px;
   --t-qui: 21px;
-  --t-logo: 22px;
+  --logo-haut: 38px;        /* logo horizontal : 129 px de large, au-dessus du minimum de 120 px */
   --interligne: 1.55;
 
   /* Espacements, rayons, mouvements */
@@ -96,7 +96,7 @@
     --t-prix-formule: 38px;
     --t-etape: 52px;
     --t-qui: 26px;
-    --t-logo: 24px;
+    --logo-haut: 44px;
     --section: 88px;
     --marge: 40px;
     --entete: 76px;
@@ -179,7 +179,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 /* ---------- En-tête ---------- */
 .entete { border-bottom: 1px solid var(--filet); background: var(--creme); }
 .entete .contenu { height: var(--entete); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.logo { font: 600 var(--t-logo)/1 var(--police-titre); color: var(--encre); text-decoration: none; padding: 10px 0; }
+.logo { display: block; padding: 8px 0; line-height: 0; }
+.logo img { display: block; height: var(--logo-haut); width: auto; }
 .nav { display: flex; align-items: center; gap: 4px; }
 .nav-lien {
   display: inline-flex; align-items: center; min-height: var(--cible-min); padding: 0 8px;

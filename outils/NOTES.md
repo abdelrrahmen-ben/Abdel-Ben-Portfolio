@@ -56,3 +56,9 @@ Les 8 acceptées. SIRET, adresse, téléphone et conditions des CGV remplis le 1
 - `style.css` est recopié dans chaque page (`<style>`) par `build.py` et autorisé dans la CSP par son empreinte `sha256` : plus de fichier qui bloque l'affichage. Toujours modifier `public/style.css` puis relancer `python3 outils/build.py` (sinon l'empreinte ne correspond plus et la page s'affiche sans style).
 - Captures des cartes en 3 tailles (330, 540, 660 px) avec `srcset` : chaque écran télécharge la plus petite suffisante. Nouvelle démo : fournir `capture` (660 px) et créer les versions `-330.webp` et `-540.webp` à côté.
 - Lighthouse mobile en local : Performance, Accessibilité, Bonnes pratiques et SEO à 100.
+
+## Logo (16/12/2026)
+- Fichiers d'origine dans `logo/` (horizontal, empilé, symbole A ; SVG, PDF, PNG ; règles dans `logo/LISEZ-MOI.md`).
+- En-tête : `public/images/logo-abdel-ben.svg` (horizontal encre), hauteur `--logo-haut` dans `:root` (38 px téléphone = 129 px de large, minimum 120 px ; 44 px ordinateur).
+- Favicons et `site.webmanifest` copiés tels quels à la racine de `public/` (plus générés par `build.py`).
+- Image de partage régénérée avec le logo : `python3 outils/image_partage.py`.

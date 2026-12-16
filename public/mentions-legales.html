@@ -17,7 +17,10 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Abdel Ben, sites vitrines pour les professionnels, partout en France">
 <meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/site.webmanifest">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>/* Abdel Ben — style.css
@@ -85,7 +88,7 @@
   --t-prix-formule: 26px;
   --t-etape: 40px;
   --t-qui: 21px;
-  --t-logo: 22px;
+  --logo-haut: 38px;        /* logo horizontal : 129 px de large, au-dessus du minimum de 120 px */
   --interligne: 1.55;
 
   /* Espacements, rayons, mouvements */
@@ -118,7 +121,7 @@
     --t-prix-formule: 38px;
     --t-etape: 52px;
     --t-qui: 26px;
-    --t-logo: 24px;
+    --logo-haut: 44px;
     --section: 88px;
     --marge: 40px;
     --entete: 76px;
@@ -201,7 +204,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 /* ---------- En-tête ---------- */
 .entete { border-bottom: 1px solid var(--filet); background: var(--creme); }
 .entete .contenu { height: var(--entete); display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.logo { font: 600 var(--t-logo)/1 var(--police-titre); color: var(--encre); text-decoration: none; padding: 10px 0; }
+.logo { display: block; padding: 8px 0; line-height: 0; }
+.logo img { display: block; height: var(--logo-haut); width: auto; }
 .nav { display: flex; align-items: center; gap: 4px; }
 .nav-lien {
   display: inline-flex; align-items: center; min-height: var(--cible-min); padding: 0 8px;
@@ -617,7 +621,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <script src="/site.js" integrity="sha384-eutZgbhlq2x0HjYEuSFQgkEKKqMAd+ZAj7280YdubDVqkc+2Msme9OfMQPZyHa55" defer></script>
 </head>
 <body class="page-legale">
-<header class="entete"><div class="contenu"><a class="logo" href="/">Abdel Ben</a><a class="bouton" href="/">Retour au site</a></div></header>
+<header class="entete"><div class="contenu"><a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="Abdel Ben, accueil" width="150" height="44"></a><a class="bouton" href="/">Retour au site</a></div></header>
 <main class="legal">
 <h1>Mentions légales</h1>
 <p>Dernière mise à jour : 16/12/2026</p>
