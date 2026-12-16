@@ -40,6 +40,7 @@ S = lire_site()
 O = S["offre"]
 C = S["contact"]
 L = S["legal"]
+AUJOURDHUI = __import__("datetime").date.today().isoformat()
 
 
 def e(texte):
@@ -72,6 +73,7 @@ def origine(adresse):
 def tete(titre, description, chemin, index=True):
     canon = S["adresseWeb"].rstrip("/") + chemin
     robots = "" if index else '\n<meta name="robots" content="noindex">'
+    canonique = f'<link rel="canonical" href="{e(canon)}">' if index else ""
     return f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -79,7 +81,7 @@ def tete(titre, description, chemin, index=True):
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(titre)}</title>
 <meta name="description" content="{e(description)}">{robots}
-<link rel="canonical" href="{e(canon)}">
+{canonique}
 <meta name="theme-color" content="{COULEUR_THEME}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
@@ -352,10 +354,10 @@ def fenetre_demo():
 <div class="fd-tete-texte"><p id="fd-titre" class="fd-titre">Démonstration</p><p id="fd-mention" class="fd-mention">Démonstration, entreprise fictive</p></div>
 <div class="fd-vues" role="group" aria-label="Affichage de la démo"><button type="button" data-fd-vue="telephone" aria-pressed="false">Téléphone</button><button type="button" data-fd-vue="ordinateur" aria-pressed="true">Ordinateur</button></div>
 <div class="fd-pas"><button type="button" class="bouton" data-fd-pas="-1">Démo précédente</button><button type="button" class="bouton" data-fd-pas="1">Démo suivante</button></div>
-<a class="bouton fd-onglet" data-fd-onglet target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a>
+<a class="bouton fd-onglet" data-fd-onglet href="__DEMO1__" target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a>
 <button type="button" class="bouton fd-fermer" data-fd-fermer>Fermer <span aria-hidden="true">×</span></button>
 </div>
-<div class="fd-outils"><button type="button" class="bouton" data-fd-pas="-1">Précédente</button><button type="button" class="bouton" data-fd-pas="1">Suivante</button><a class="bouton fd-onglet" data-fd-onglet target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
+<div class="fd-outils"><button type="button" class="bouton" data-fd-pas="-1">Précédente</button><button type="button" class="bouton" data-fd-pas="1">Suivante</button><a class="bouton fd-onglet" data-fd-onglet href="__DEMO1__" target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
 <div class="fd-corps">
 <div class="fd-cadre" data-vue="ordinateur">
 <div class="fd-barre" aria-hidden="true"><div class="fd-adresse"></div></div>
@@ -368,7 +370,7 @@ def fenetre_demo():
 <div class="fd-banniere" role="status"><div class="fd-banniere-texte"><p class="fd-banniere-titre">La démo ne peut pas s'afficher ici.</p><p>Voici une capture complète à faire défiler. Vous pouvez aussi ouvrir la vraie démo dans un nouvel onglet.</p><p class="fd-sans-adresse" hidden>Adresse de la démo pas encore en ligne.</p></div>
 <a class="bouton bouton-plein" data-fd-onglet-banniere target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
 <div class="fd-capture" tabindex="0" aria-label="Capture de la démo, à faire défiler"><p class="fd-capture-texte"></p></div>
-</div></template>"""
+</div></template>""".replace("__DEMO1__", e(next((d["adresse"] for d in S["demos"] if d["adresse"]), "#demos")))
 
 
 def barre_action():
@@ -397,6 +399,16 @@ def page_accueil():
     }
     if C["telephoneLien"]:
         jsonld["telephone"] = C["telephoneLien"]
+    m = re.match(r"(.+),\s*(\d{5})\s+(.+)$", L["adresse"])
+    if m:
+        jsonld["address"] = {"@type": "PostalAddress", "streetAddress": m[1], "postalCode": m[2],
+                             "addressLocality": m[3], "addressCountry": "FR"}
+    offres = [{"@type": "Offer", "name": O["creation"]["nom"], "price": O["creation"]["prix"], "priceCurrency": "EUR"}]
+    for f in O["formules"]:
+        offres.append({"@type": "Offer", "name": f"Formule {f['nom']}", "priceCurrency": "EUR",
+                       "priceSpecification": {"@type": "UnitPriceSpecification", "price": f["prixMois"],
+                                              "priceCurrency": "EUR", "unitCode": "MON"}})
+    jsonld["makesOffer"] = offres
     return tete(f"{S['nom']}, création de site vitrine pour professionnels", description, "/") + f"""<body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 <header class="entete">
@@ -409,7 +421,7 @@ def page_accueil():
 <section class="hero" aria-labelledby="hero-titre">
 <div class="contenu">
 <div class="hero-texte">
-<h1 id="hero-titre">Un site professionnel pour votre entreprise, en ligne en quelques jours, partout en France</h1>
+<h1 id="hero-titre">Un site vitrine professionnel pour votre entreprise, en ligne en quelques jours, partout en France</h1>
 <p class="hero-chapo">Site vitrine pour tous les professionnels : artisans, restaurants, commerces et bien d'autres.<span class="hero-chapo-suite"> Vos clients découvrent vos services, voient où vous intervenez et vous appellent en un geste, depuis leur téléphone.</span></p>
 <div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander un devis</a><a class="bouton" href="#demos">Voir les démos</a></div>
 <p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
@@ -654,7 +666,7 @@ def main():
         "favicon.svg": favicon,
         "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {adresse}/sitemap.xml\n",
         "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                       + "".join(f"  <url><loc>{adresse}{p}</loc></url>\n" for p in ("/", "/mentions-legales", "/confidentialite", "/cgv"))
+                       + "".join(f"  <url><loc>{adresse}{p}</loc><lastmod>{AUJOURDHUI}</lastmod></url>\n" for p in ("/", "/mentions-legales", "/confidentialite", "/cgv"))
                        + "</urlset>\n",
     }
     controles(pages)
