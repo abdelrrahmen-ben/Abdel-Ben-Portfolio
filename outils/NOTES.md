@@ -50,4 +50,4 @@ Aujourd'hui les démos envoient `X-Frame-Options: DENY` : la fenêtre affiche l'
 - **CGV** (`/cgv`) : construites depuis `SITE.offre` ; les choix commerciaux non fournis (validité du devis, paiement, taux de pénalités, propriété du site, tribunal) sont dans `SITE.legal.cgv`, affichés `[À COMPLÉTER]`. Modèle à faire relire.
 
 ## Propositions (16/12/2026)
-Les 8 acceptées. La n° 1 (SIRET, adresse, téléphone) attend les informations. La n° 7 était déjà en place (« Écrire » devient « Appeler » dès que `telephone` et `telephoneLien` sont remplis).
+Les 8 acceptées. SIRET, adresse, téléphone et conditions des CGV remplis le 16/12/2026. Tribunal : « tribunal de commerce d'Évry » (Évry ne fait pas partie des tribunaux des activités économiques expérimentaux), à confirmer par un juriste. La n° 7 était déjà en place (« Écrire » devient « Appeler » dès que `telephone` et `telephoneLien` sont remplis).
