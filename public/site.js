@@ -90,7 +90,7 @@ const SITE = {
       "ville": "Metz",
       "metier": "Plombier chauffagiste",
       "description": "Services, zone d'intervention et appel direct, pensés pour un client pressé sur téléphone.",
-      "adresse": "https://plomberie.abdelrrahmen-pc.workers.dev/",
+      "adresse": "https://plomberie.abdelben.fr/",
       "integrable": true,
       "capture": "/images/demo-duval-carte.webp",
       "captureLongue": "/images/demo-duval-page.webp",
@@ -102,11 +102,11 @@ const SITE = {
       "ville": "Lyon",
       "metier": "Rénovation intérieure",
       "description": "Prestations, réalisations et demande de devis, présentées simplement.",
-      "adresse": "",
-      "integrable": false,
-      "capture": "",
-      "captureLongue": "",
-      "captureLongueTaille": [0, 0]
+      "adresse": "https://renovation.abdelben.fr/",
+      "integrable": true,
+      "capture": "/images/demo-garnier-carte.webp",
+      "captureLongue": "/images/demo-garnier-page.webp",
+      "captureLongueTaille": [1200, 5126]
     }
   ],
   "demosAVenir": 2,
