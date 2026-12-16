@@ -4,3 +4,4 @@ captures/
 .env*
 SECURITE-CONFORMITE.md
 __pycache__/
+.claude/
