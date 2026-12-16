@@ -418,7 +418,7 @@ def page_accueil():
 </div>
 </section>
 
-<section id="demos" class="section section-papier demos" aria-labelledby="demos-titre">
+<section id="demos" class="section section-papier demos{'' if nb + 1 >= 4 else ' demos-sans-fleches'}" aria-labelledby="demos-titre">
 <div class="contenu demos-tete">
 <div><h2 id="demos-titre">{e(titre_demos)}</h2><p class="demos-intro">Faites défiler chaque site comme le ferait un visiteur de votre futur client. Site de démonstration, entreprise fictive.</p></div>
 <div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div>

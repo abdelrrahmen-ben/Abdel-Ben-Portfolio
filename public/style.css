@@ -278,6 +278,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 @media (min-width: 64rem) {
   .demos-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
   .demos-tete .demos-boutons { display: flex; }
+  /* Sur ordinateur, flèches seulement à partir de 4 cartes (3 démos + « Prochaine démo »). */
+  .demos-sans-fleches .demos-tete .demos-boutons { display: none; }
   .demos-pied { display: none; }
   .contenu-piste { padding: 0 var(--marge); }
   .demos-piste { gap: 24px; margin-top: 36px; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }
