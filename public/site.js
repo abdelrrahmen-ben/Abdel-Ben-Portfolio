@@ -14,25 +14,28 @@ const SITE = {
   "adresseWeb": "https://abdelben.fr",
   "contact": {
     "email": "contact@abdelben.fr",
-    "telephone": "",
-    "telephoneLien": "",
+    "telephone": "+33 7 71 04 61 89",
+    "telephoneLien": "+33771046189",
     "disponibilite": "Joignable après 16 h 30, sinon laissez un message, je rappelle.",
     "disponibiliteCourte": "joignable après 16 h 30",
     "delaiReponse": "24 h ouvrées"
   },
   "legal": {
-    "siret": "",
-    "adresse": "",
+    "siret": "988 575 288 00010",
+    "adresse": "4, rue Anne Frank, 91700 Sainte-Geneviève-des-Bois",
     "mediateur": "",
     "clientsProfessionnelsSeulement": true,
     "mediationTexte": "Offre réservée aux professionnels : la médiation de la consommation ne s'applique pas.",
     "cgv": {
-      "validiteDevis": "",
-      "modalitesPaiement": "",
-      "delaiPaiement": "",
-      "tauxPenalites": "",
-      "proprieteSite": "",
-      "tribunal": ""
+      "validiteDevis": "15 jours",
+      "paiementCreation": "50 % à l'acceptation du devis, 50 % à la mise en ligne",
+      "paiementFormule": "chaque mois, d'avance",
+      "moyensPaiement": "virement ou prélèvement",
+      "delaiPaiement": "à réception de la facture",
+      "tauxPenalites": "trois fois le taux d'intérêt légal",
+      "suspension": "En cas de retard de paiement de plus de sept jours, l'hébergement du site peut être suspendu jusqu'au paiement complet.",
+      "proprieteSite": "Le client devient propriétaire de son site après le paiement complet de la création.",
+      "tribunal": "le tribunal de commerce d'Évry"
     },
     "miseAJour": "16/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",

@@ -554,8 +554,13 @@ def page_cgv():
 <h2>5. Formules mensuelles</h2>
 <p>Une modification correspond à une image remplacée, ou à un texte de {m["caracteresMax"]} caractères maximum, ou à un prix. Elle est traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. {e(O["duree"])} La résiliation se fait par email à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
 <h2>6. Paiement</h2>
-<p>Modalités de paiement (acompte, échéances, moyens acceptés) : {v(G["modalitesPaiement"])}. Délai de paiement : {v(G["delaiPaiement"])}.</p>
-<p>En cas de retard de paiement, des pénalités sont dues au taux de {v(G["tauxPenalites"])}, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de {euros(40)} (articles L441-10 et D441-5 du Code de commerce).</p>
+<ul>
+<li>Création du site : {v(G["paiementCreation"])}.</li>
+<li>Formule mensuelle : {v(G["paiementFormule"])}.</li>
+<li>Moyens de paiement : {v(G["moyensPaiement"])}.</li>
+<li>Délai de paiement : {v(G["delaiPaiement"])}.</li>
+</ul>
+<p>En cas de retard de paiement, des pénalités sont dues au taux de {v(G["tauxPenalites"])}, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de {euros(40)} (articles L441-10 et D441-5 du Code de commerce). {e(G["suspension"])}</p>
 <h2>7. Propriété du site</h2>
 <p>{v(G["proprieteSite"])}</p>
 <h2>8. Données personnelles</h2>
