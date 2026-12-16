@@ -40,6 +40,9 @@ S = lire_site()
 O = S["offre"]
 C = S["contact"]
 L = S["legal"]
+# Style intégré dans chaque page (pas de fichier qui bloque l'affichage) ; autorisé par son empreinte dans la CSP.
+STYLE = (PUBLIC / "style.css").read_text(encoding="utf-8").strip()
+STYLE_EMPREINTE = "sha256-" + base64.b64encode(hashlib.sha256(STYLE.encode("utf-8")).digest()).decode()
 AUJOURDHUI = __import__("datetime").date.today().isoformat()
 
 
@@ -96,7 +99,7 @@ def tete(titre, description, chemin, index=True):
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/style.css?v={hashlib.sha256((PUBLIC / 'style.css').read_bytes()).hexdigest()[:8]}">
+<style>{STYLE}</style>
 <script src="/site.js" integrity="{empreinte('site.js')}" defer></script>
 </head>
 """
@@ -168,7 +171,9 @@ def cartes_demos():
     morceaux = []
     for i, d in enumerate(S["demos"]):
         if d.get("capture"):
-            image = f'<img src="{e(d["capture"])}" alt="Page d\'accueil du site de démonstration {e(d["titre"])}" width="660" height="412" loading="lazy" decoding="async">'
+            base = d["capture"].rsplit(".", 1)[0]
+            srcset = f'srcset="{e(base)}-330.webp 330w, {e(base)}-540.webp 540w, {e(d["capture"])} 660w" sizes="(min-width: 64rem) 328px, 298px" '
+            image = f'<img src="{e(d["capture"])}" {srcset}alt="Page d\'accueil du site de démonstration {e(d["titre"])}" width="660" height="412" loading="lazy" decoding="async">'
         else:
             image = '<span>Capture à venir</span>'
         morceaux.append(f"""<article class="carte-demo">
@@ -600,7 +605,7 @@ def headers():
     ep = origine(S["formulaire"]["endpoint"])
     connect = "'self'" + (f" {ep}" if ep else "")
     form_action = "'self'" + (f" {ep}" if ep else "")
-    csp = (f"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; "
+    csp = (f"default-src 'self'; script-src 'self'; style-src '{STYLE_EMPREINTE}'; img-src 'self'; font-src 'self'; "
            f"connect-src {connect}; frame-src {frame_src}; form-action {form_action}; "
            f"base-uri 'none'; object-src 'none'; frame-ancestors 'none'; manifest-src 'self'; upgrade-insecure-requests")
     return f"""# Généré par outils/build.py : ne pas modifier à la main.

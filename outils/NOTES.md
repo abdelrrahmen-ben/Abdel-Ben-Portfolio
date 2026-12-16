@@ -51,3 +51,8 @@ Aujourd'hui les démos envoient `X-Frame-Options: DENY` : la fenêtre affiche l'
 
 ## Propositions (16/12/2026)
 Les 8 acceptées. SIRET, adresse, téléphone et conditions des CGV remplis le 16/12/2026. Tribunal : « tribunal de commerce d'Évry » (Évry ne fait pas partie des tribunaux des activités économiques expérimentaux), à confirmer par un juriste. La n° 7 était déjà en place (« Écrire » devient « Appeler » dès que `telephone` et `telephoneLien` sont remplis).
+
+## Vitesse (16/12/2026)
+- `style.css` est recopié dans chaque page (`<style>`) par `build.py` et autorisé dans la CSP par son empreinte `sha256` : plus de fichier qui bloque l'affichage. Toujours modifier `public/style.css` puis relancer `python3 outils/build.py` (sinon l'empreinte ne correspond plus et la page s'affiche sans style).
+- Captures des cartes en 3 tailles (330, 540, 660 px) avec `srcset` : chaque écran télécharge la plus petite suffisante. Nouvelle démo : fournir `capture` (660 px) et créer les versions `-330.webp` et `-540.webp` à côté.
+- Lighthouse mobile en local : Performance, Accessibilité, Bonnes pratiques et SEO à 100.

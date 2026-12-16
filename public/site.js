@@ -149,7 +149,8 @@ const SITE = {
       });
     });
     piste.addEventListener("scroll", majCompteur, { passive: true });
-    majCompteur();
+    // Au chargement, la première démo est forcément visible : pas de mesure (évite un recalcul de la page).
+    if (compteur) compteur.textContent = "Démo 1 sur " + nbDemos;
   }
 
   /* ---------- Fenêtre de démo ---------- */
