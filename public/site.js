@@ -109,7 +109,6 @@ const SITE = {
       "captureLongueTaille": [1200, 5126]
     }
   ],
-  "demosAVenir": 2,
   "formulaire": {
     "endpoint": "",
     "delaiMaxMs": 15000,

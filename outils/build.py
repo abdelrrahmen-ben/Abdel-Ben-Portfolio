@@ -178,8 +178,8 @@ def cartes_demos():
 <a class="bouton" href="{e(d["adresse"] or '#demos')}" data-demo-ouvrir="{i}" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> {e(d["titre"])}</span></a>
 </div>
 </article>""")
-    for _ in range(S.get("demosAVenir", 0)):
-        morceaux.append('<div class="carte-avenir">Prochaine démo bientôt</div>')
+    # Toujours une seule case vide après les démos, quel que soit leur nombre.
+    morceaux.append('<div class="carte-avenir">Prochaine démo bientôt disponible</div>')
     return "\n".join(morceaux)
 
 
