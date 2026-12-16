@@ -28,7 +28,8 @@ Aujourd'hui les démos envoient `X-Frame-Options: DENY` : la fenêtre affiche l'
 ## Choix faits sans question (le plus simple)
 - **Point de rupture** : mise en page « ordinateur » à partir de 1024 px (64rem). Entre 390 et 1024 px : mise en page téléphone (la maquette ne montre que 390 et 1440).
 - **Téléphone vide** : le bouton « Appeler » de la barre du bas (téléphone) devient « Écrire » (lien email) tant que `SITE.contact.telephone` est vide ; partout ailleurs « Téléphone [À COMPLÉTER] » sans lien (pas de faux numéro `tel:+33000000000` de la maquette).
-- **Captures des démos** : aucune capture réelle disponible → les cartes affichent « Capture à venir » et la fenêtre « Capture d'écran de … à venir ». Mettre les fichiers webp dans `public/images/` et remplir `capture` (carte, 660×412) et `captureLongue` (page entière) dans `SITE.demos`.
+- **Captures des démos** : Plomberie Duval capturée le 16/12/2026 depuis l'adresse provisoire (`public/images/demo-duval-carte.webp` 660×412, `demo-duval-page.webp` 1200×6248, converties en webp par Chromium). Atelier Garnier : « Capture à venir » tant que son adresse n'est pas donnée.
+- **Adresse provisoire de Duval** (`plomberie.abdelrrahmen-pc.workers.dev`) : elle n'envoie aujourd'hui ni `X-Frame-Options` ni CSP, donc elle s'affiche déjà dans la fenêtre (`integrable: true`). Quand la règle `frame-ancestors https://abdelben.fr` sera posée sur la démo, l'aperçu local (localhost) ne pourra plus l'afficher : c'est normal.
 - **Adresse de démo vide** : « Ouvrir dans un nouvel onglet » est grisé et la fenêtre dit « Adresse de la démo pas encore en ligne ».
 - **Détection d'une démo bloquée** : impossible de lire une iframe d'un autre site. D'où le réglage `integrable` (false = « indisponible » directement) + délai de 10 s sans chargement → « indisponible ».
 - **iframe** : `sandbox="allow-scripts allow-same-origin"` (minimum pour que la démo fonctionne : scripts et polices de son propre domaine ; pas de formulaires, pas de fenêtres, pas de navigation du site parent), créée seulement à l'ouverture, `loading="lazy"`.
@@ -43,8 +44,10 @@ Aujourd'hui les démos envoient `X-Frame-Options: DENY` : la fenêtre affiche l'
 - **Hébergeur** (mentions légales) : Cloudflare, Inc., 101 Townsend Street, San Francisco, CA 94107, États-Unis — à vérifier sur cloudflare.com/website-terms ; téléphone de l'hébergeur laissé `[À COMPLÉTER]`.
 - **Page 404** : ajoutée (pas dans la maquette), même gabarit que les mentions légales.
 - **Favicon** : carré bleu acier avec « AB » (pas dans la maquette).
-- **Domaine « environ 7 à 10 € par an »** : repris tel quel de la maquette.
-- Pas d'image de partage (og:image) : aucune image fournie.
+- **Domaine** : « environ 7 à 10 € par an » retiré (proposition 6 acceptée).
+- **Image de partage** : `public/images/partage.jpg` (1200×630, JPEG car le webp n'est pas lu partout en aperçu de lien), créée par `python3 outils/image_partage.py`.
+- **Médiation** : `SITE.legal.clientsProfessionnelsSeulement = true` → pas de ligne « Médiateur » dans le pied ; texte B2B dans les mentions légales. Passer à `false` si vous vendez un jour à des particuliers (médiateur alors obligatoire).
+- **CGV** (`/cgv`) : construites depuis `SITE.offre` ; les choix commerciaux non fournis (validité du devis, paiement, taux de pénalités, propriété du site, tribunal) sont dans `SITE.legal.cgv`, affichés `[À COMPLÉTER]`. Modèle à faire relire.
 
-## Refus de propositions
-(vide pour l'instant)
+## Propositions (16/12/2026)
+Les 8 acceptées. La n° 1 (SIRET, adresse, téléphone) attend les informations. La n° 7 était déjà en place (« Écrire » devient « Appeler » dès que `telephone` et `telephoneLien` sont remplis).

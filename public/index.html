@@ -12,11 +12,16 @@
 <meta property="og:title" content="Abdel Ben, création de site vitrine pour professionnels">
 <meta property="og:description" content="Abdel Ben, développeur web freelance : site vitrine pour les professionnels, 500 € puis dès 30 € par mois. Partout en France, à distance.">
 <meta property="og:url" content="https://abdelben.fr/">
+<meta property="og:image" content="https://abdelben.fr/images/partage.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Abdel Ben, sites vitrines pour les professionnels, partout en France">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/style.css?v=3d391538">
-<script src="/site.js" integrity="sha384-1Xkp4i37rU0AKSLOicKO57S+AXT5WrVVoPwhbnUUdzkeU8EONHRGSfooXkxXW18P" defer></script>
+<script src="/site.js" integrity="sha384-AEO/0IRKkAEtE327Gfs7ut9Wk08XD+RVVE6qj59uC8keRb/EOqjGoYUI442Gaj8l" defer></script>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
@@ -64,12 +69,12 @@
 <div class="contenu contenu-piste">
 <div id="demos-piste" class="demos-piste" tabindex="0" aria-label="Liste des démos, défilement horizontal">
 <article class="carte-demo">
-<div class="carte-image"><span>Capture à venir</span><span class="etiquette">Entreprise fictive</span></div>
+<div class="carte-image"><img src="/images/demo-duval-carte.webp" alt="Page d'accueil du site de démonstration Plomberie Duval" width="660" height="412" loading="lazy" decoding="async"><span class="etiquette">Entreprise fictive</span></div>
 <div class="carte-corps">
 <h3>Plomberie Duval, Metz</h3>
 <p class="petit">Plombier chauffagiste</p>
 <p class="carte-texte">Services, zone d&#x27;intervention et appel direct, pensés pour un client pressé sur téléphone.</p>
-<a class="bouton" href="#demos" data-demo-ouvrir="0" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> Plomberie Duval</span></a>
+<a class="bouton" href="https://plomberie.abdelrrahmen-pc.workers.dev/" data-demo-ouvrir="0" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> Plomberie Duval</span></a>
 </div>
 </article>
 <article class="carte-demo">
@@ -103,7 +108,7 @@
 <div class="ligne"><span>Retours sur la maquette</span><b>2 retours</b></div>
 <div class="ligne"><span>Mise en ligne</span><b>Sous 48 h ouvrées</b></div>
 <p class="petit">Délai compté après validation de la maquette et réception de tous les textes et photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.</p>
-<p class="petit">Le nom de domaine reste à la charge du client, à son nom (environ 7 à 10 € par an).</p>
+<p class="petit">Le nom de domaine reste à la charge du client, à son nom.</p>
 </div>
 </div>
 
@@ -210,7 +215,7 @@
 <div class="champ-bloc"><label class="libelle" for="contact">Téléphone ou email</label><input id="contact" name="contact" class="champ" data-champ="contact" type="text" autocomplete="email" spellcheck="false" aria-describedby="contact-erreur"><p id="contact-erreur" class="message-erreur" hidden></p></div>
 <div class="champ-bloc"><label class="libelle" for="projet">Votre projet en une phrase <span class="libelle-facultatif">(facultatif)</span></label><textarea id="projet" name="projet" class="champ" rows="2"></textarea></div>
 <div class="piege" aria-hidden="true"><label for="site_web">Ne pas remplir ce champ</label><input id="site_web" name="site_web" type="text" tabindex="-1" autocomplete="off"></div>
-<p class="petit info-donnees">Vos informations servent uniquement à vous répondre. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+<p class="petit info-donnees">Vos informations sont utilisées par Abd-Elrahmen Ben Ammar uniquement pour répondre à votre demande et établir votre devis. Elles sont conservées 3 ans maximum sans suite de votre part et ne sont jamais revendues. Vous pouvez y accéder, les rectifier ou les faire supprimer en écrivant à <a href="mailto:contact@abdelben.fr">contact@abdelben.fr</a>. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
 <div class="devis-actions"><button type="button" class="bouton" data-etape-precedente>Retour</button><button id="devis-envoyer" type="submit" class="bouton bouton-plein" disabled>Envoyer ma demande</button></div>
 <div id="devis-statut" role="status" hidden><div class="attente"><span></span></div><p class="petit statut-texte">Ne fermez pas la page, l'envoi prend quelques secondes.</p></div>
 </div>
@@ -243,8 +248,8 @@
 </main>
 <footer class="pied">
 <div class="contenu">
-<p class="petit pied-identite"><span>Abd-Elrahmen Ben Ammar, entrepreneur individuel.</span> <span>SIRET : <span class="a-completer">[À COMPLÉTER]</span>.</span> <span>Adresse : <span class="a-completer">[À COMPLÉTER]</span>.</span> <span>Téléphone : <span class="a-completer">[À COMPLÉTER]</span>.</span> <span>Médiateur : <span class="a-completer">[À COMPLÉTER]</span>.</span></p>
-<nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></nav>
+<p class="petit pied-identite"><span>Abd-Elrahmen Ben Ammar, entrepreneur individuel.</span> <span>SIRET : <span class="a-completer">[À COMPLÉTER]</span>.</span> <span>Adresse : <span class="a-completer">[À COMPLÉTER]</span>.</span> <span>Téléphone : <span class="a-completer">[À COMPLÉTER]</span>.</span></p>
+<nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cgv">CGV</a></nav>
 </div>
 </footer>
 

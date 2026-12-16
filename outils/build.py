@@ -21,6 +21,8 @@ PUBLIC = RACINE / "public"
 COULEUR_THEME = "#F6F1E7"     # même valeur que --creme dans style.css
 COULEUR_ICONE = "#2D5D7B"     # même valeur que --bleu
 A_COMPLETER = '<span class="a-completer">[À COMPLÉTER]</span>'
+IMAGE_PARTAGE = "/images/partage.jpg"   # créée par outils/image_partage.py
+LIENS_LEGAUX = '<a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cgv">CGV</a>'
 
 
 def lire_site():
@@ -84,6 +86,11 @@ def tete(titre, description, chemin, index=True):
 <meta property="og:title" content="{e(titre)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{e(canon)}">
+<meta property="og:image" content="{e(S["adresseWeb"].rstrip("/") + IMAGE_PARTAGE)}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="{e(S["nom"])}, sites vitrines pour les professionnels, partout en France">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/polices/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/polices/source-serif-4-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -101,17 +108,29 @@ def lien_tel(texte_classe=""):
 
 def pied(legal=False):
     if legal:
-        return """<footer class="pied pied-legal">
-<div class="contenu"><nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></nav></div>
+        return f"""<footer class="pied pied-legal">
+<div class="contenu"><nav class="pied-liens" aria-label="Pages légales">{LIENS_LEGAUX}</nav></div>
 </footer>
 """
     return f"""<footer class="pied">
 <div class="contenu">
-<p class="petit pied-identite"><span>{e(S["nomLegal"])}, {e(S["statut"])}.</span> <span>SIRET : {v(L["siret"])}.</span> <span>Adresse : {v(L["adresse"])}.</span> <span>Téléphone : {v(C["telephone"])}.</span> <span>Médiateur : {v(L["mediateur"])}.</span></p>
-<nav class="pied-liens" aria-label="Pages légales"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a></nav>
+<p class="petit pied-identite"><span>{e(S["nomLegal"])}, {e(S["statut"])}.</span> <span>SIRET : {v(L["siret"])}.</span> <span>Adresse : {v(L["adresse"])}.</span> <span>Téléphone : {v(C["telephone"])}.</span>{mediateur_pied()}</p>
+<nav class="pied-liens" aria-label="Pages légales">{LIENS_LEGAUX}</nav>
 </div>
 </footer>
 """
+
+
+def mediateur_pied():
+    if L.get("clientsProfessionnelsSeulement"):
+        return ""
+    return f' <span>Médiateur : {v(L["mediateur"])}.</span>'
+
+
+def mediation_texte():
+    if L.get("clientsProfessionnelsSeulement"):
+        return e(L["mediationTexte"])
+    return "Médiateur : " + v(L["mediateur"])
 
 
 def entete_legale():
@@ -295,7 +314,7 @@ def formulaire():
 <div class="champ-bloc"><label class="libelle" for="contact">Téléphone ou email</label><input id="contact" name="contact" class="champ" data-champ="contact" type="text" autocomplete="email" spellcheck="false" aria-describedby="contact-erreur"><p id="contact-erreur" class="message-erreur" hidden></p></div>
 <div class="champ-bloc"><label class="libelle" for="projet">Votre projet en une phrase <span class="libelle-facultatif">(facultatif)</span></label><textarea id="projet" name="projet" class="champ" rows="2"></textarea></div>
 <div class="piege" aria-hidden="true"><label for="site_web">Ne pas remplir ce champ</label><input id="site_web" name="site_web" type="text" tabindex="-1" autocomplete="off"></div>
-<p class="petit info-donnees">Vos informations servent uniquement à vous répondre. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
+<p class="petit info-donnees">Vos informations sont utilisées par {e(S["nomLegal"])} uniquement pour répondre à votre demande et établir votre devis. Elles sont conservées {e("3 ans")} maximum sans suite de votre part et ne sont jamais revendues. Vous pouvez y accéder, les rectifier ou les faire supprimer en écrivant à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>. Détails dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
 <div class="devis-actions"><button type="button" class="bouton" data-etape-precedente>Retour</button><button id="devis-envoyer" type="submit" class="bouton bouton-plein" disabled>Envoyer ma demande</button></div>
 <div id="devis-statut" role="status" hidden><div class="attente"><span></span></div><p class="petit statut-texte">Ne fermez pas la page, l'envoi prend quelques secondes.</p></div>
 </div>
@@ -458,7 +477,7 @@ def page_mentions():
 <h2>Hébergeur du site</h2>
 <p>Nom : {v(L["hebergeurNom"])}<br>Adresse : {v(L["hebergeurAdresse"])}<br>Téléphone : {v(L["hebergeurTelephone"])}</p>
 <h2>Médiation de la consommation</h2>
-<p>Médiateur : {v(L["mediateur"])}</p>
+<p>{mediation_texte()}</p>
 <h2>Propriété intellectuelle</h2>
 <p>Les textes et la mise en page de ce site sont la propriété de {e(S["nomLegal"])}. Polices Archivo et Source Serif 4 : licence SIL Open Font License 1.1. Les deux démos présentées sur ce site sont des sites de démonstration : les entreprises qu'elles montrent sont fictives.</p>
 <h2>Données personnelles</h2>
@@ -500,6 +519,49 @@ def page_confidentialite():
 <p>Le site est servi en HTTPS, avec une politique de sécurité du contenu stricte. Les demandes reçues ne sont accessibles qu'à {e(S["nomLegal"])}.</p>
 <h2>Liens externes</h2>
 <p>Un clic sur un lien téléphone, email ou vers un autre site vous fait quitter ce site ; le service concerné applique sa propre politique.</p>
+</main>
+""" + pied(legal=True) + "</body>\n</html>\n"
+
+
+def page_cgv():
+    cr = O["creation"]
+    G = L["cgv"]
+    m = O["modification"]
+    mp = O["modificationEnPlus"]
+    pp = O["pageEnPlus"]
+    formules = "".join(
+        f"<li><b>{e(x['nom'])}</b> : {euros(x['prixMois'])} par mois. Hébergement du site, {x['modifications']} modification{'s' if x['modifications'] > 1 else ''} par mois, "
+        + (f"dépannage sous {e(O['delaiDepannage'])} si le site ne fonctionne plus." if x["depannage"] != "Sans dépannage" else "sans dépannage.")
+        + "</li>"
+        for x in O["formules"])
+    return tete(f"Conditions générales de vente, {S['nom']}", "Conditions générales de vente des sites vitrines et formules mensuelles d'Abdel Ben, réservées aux professionnels.", "/cgv") + entete_legale() + f"""<main class="legal">
+<h1>Conditions générales de vente</h1>
+<p>Dernière mise à jour : {v(L["miseAJour"])}</p>
+<h2>1. Prestataire et clients</h2>
+<p>{e(S["nomLegal"])}, {e(S["statut"])}, SIRET {v(L["siret"])}, {v(L["adresse"])}, <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>. Ces conditions s'appliquent à la création de sites vitrines et aux formules mensuelles d'hébergement. L'offre est réservée aux professionnels : elle ne s'adresse pas aux consommateurs.</p>
+<h2>2. Devis et commande</h2>
+<p>Chaque demande donne lieu à un devis détaillé envoyé par email. La commande est ferme à l'acceptation écrite du devis. Durée de validité du devis : {v(G["validiteDevis"])}.</p>
+<h2>3. Prix</h2>
+<p>Prix nets : {e(O["tva"])}.</p>
+<ul>
+<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])} ({e(cr["mention"])}), jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette.</li>
+{formules}
+<li><b>Modifications en plus</b> : {euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois ; au-delà, sur devis.</li>
+<li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>
+</ul>
+<h2>4. Création du site</h2>
+<p>Mise en ligne sous {e(cr["delai"])}. {e(cr["delaiDetail"])} {e(cr["domaine"])}</p>
+<h2>5. Formules mensuelles</h2>
+<p>Une modification correspond à une image remplacée, ou à un texte de {m["caracteresMax"]} caractères maximum, ou à un prix. Elle est traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. {e(O["duree"])} La résiliation se fait par email à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
+<h2>6. Paiement</h2>
+<p>Modalités de paiement (acompte, échéances, moyens acceptés) : {v(G["modalitesPaiement"])}. Délai de paiement : {v(G["delaiPaiement"])}.</p>
+<p>En cas de retard de paiement, des pénalités sont dues au taux de {v(G["tauxPenalites"])}, ainsi qu'une indemnité forfaitaire pour frais de recouvrement de {euros(40)} (articles L441-10 et D441-5 du Code de commerce).</p>
+<h2>7. Propriété du site</h2>
+<p>{v(G["proprieteSite"])}</p>
+<h2>8. Données personnelles</h2>
+<p>Voir la <a href="/confidentialite">politique de confidentialité</a>.</p>
+<h2>9. Droit applicable et litiges</h2>
+<p>Ces conditions sont soumises au droit français. Tribunal compétent en cas de litige entre professionnels : {v(G["tribunal"])}.</p>
 </main>
 """ + pied(legal=True) + "</body>\n</html>\n"
 
@@ -580,13 +642,14 @@ def main():
         "index.html": page_accueil(),
         "mentions-legales.html": page_mentions(),
         "confidentialite.html": page_confidentialite(),
+        "cgv.html": page_cgv(),
         "404.html": page_404(),
         "_headers": headers(),
         "_redirects": redirects(),
         "favicon.svg": favicon,
         "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {adresse}/sitemap.xml\n",
         "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                       + "".join(f"  <url><loc>{adresse}{p}</loc></url>\n" for p in ("/", "/mentions-legales", "/confidentialite"))
+                       + "".join(f"  <url><loc>{adresse}{p}</loc></url>\n" for p in ("/", "/mentions-legales", "/confidentialite", "/cgv"))
                        + "</urlset>\n",
     }
     controles(pages)

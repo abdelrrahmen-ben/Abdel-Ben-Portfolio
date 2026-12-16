@@ -24,6 +24,16 @@ const SITE = {
     "siret": "",
     "adresse": "",
     "mediateur": "",
+    "clientsProfessionnelsSeulement": true,
+    "mediationTexte": "Offre réservée aux professionnels : la médiation de la consommation ne s'applique pas.",
+    "cgv": {
+      "validiteDevis": "",
+      "modalitesPaiement": "",
+      "delaiPaiement": "",
+      "tauxPenalites": "",
+      "proprieteSite": "",
+      "tribunal": ""
+    },
     "miseAJour": "16/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
@@ -39,7 +49,7 @@ const SITE = {
       "retours": 2,
       "delai": "48 h ouvrées",
       "delaiDetail": "Délai compté après validation de la maquette et réception de tous les textes et photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.",
-      "domaine": "Le nom de domaine reste à la charge du client, à son nom (environ 7 à 10 € par an)."
+      "domaine": "Le nom de domaine reste à la charge du client, à son nom."
     },
     "formules": [
       {
@@ -77,10 +87,11 @@ const SITE = {
       "ville": "Metz",
       "metier": "Plombier chauffagiste",
       "description": "Services, zone d'intervention et appel direct, pensés pour un client pressé sur téléphone.",
-      "adresse": "",
-      "integrable": false,
-      "capture": "",
-      "captureLongue": ""
+      "adresse": "https://plomberie.abdelrrahmen-pc.workers.dev/",
+      "integrable": true,
+      "capture": "/images/demo-duval-carte.webp",
+      "captureLongue": "/images/demo-duval-page.webp",
+      "captureLongueTaille": [1200, 6248]
     },
     {
       "id": "garnier",
@@ -91,7 +102,8 @@ const SITE = {
       "adresse": "",
       "integrable": false,
       "capture": "",
-      "captureLongue": ""
+      "captureLongue": "",
+      "captureLongueTaille": [0, 0]
     }
   ],
   "demosAVenir": 2,
@@ -174,6 +186,10 @@ const SITE = {
         img.src = demo.captureLongue;
         img.alt = "Capture complète du site de démonstration " + demo.titre + ", à faire défiler";
         img.decoding = "async";
+        if (demo.captureLongueTaille && demo.captureLongueTaille[0]) {
+          img.width = demo.captureLongueTaille[0];
+          img.height = demo.captureLongueTaille[1];
+        }
         capture.replaceChildren(img);
       } else {
         $(".fd-capture-texte", tpl).textContent = "Capture d'écran de « " + demo.titre + " » à venir.";
