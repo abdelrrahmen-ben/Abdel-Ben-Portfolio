@@ -471,7 +471,7 @@ def page_accueil():
 <h2 id="qui-titre">Qui je suis</h2>
 <div class="qui-texte">
 <p class="qui-accroche">Je m'appelle {e(S["nomLegal"])}, on m'appelle Abdel. Je crée des sites vitrines pour tous les professionnels (artisans, restaurants, commerces et bien d'autres), partout en France, à distance.</p>
-<p class="qui-suite">Je débute : mes deux démos montrent ma façon de travailler. Vous parlez directement à la personne qui fait votre site, du premier appel au suivi mensuel.</p>
+<p class="qui-suite">Mes deux démos montrent ma façon de travailler. Vous parlez directement à la personne qui fait votre site, du premier appel au suivi mensuel.</p>
 </div>
 </div>
 </section>
