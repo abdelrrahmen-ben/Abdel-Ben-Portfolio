@@ -251,10 +251,10 @@ def offre():
 
 
 ETAPES = [
-    ("Échange et fiche client", "On échange par téléphone ou par email. Je note votre activité, vos services et ce que vous voulez montrer dans une fiche client."),
-    ("Maquette et {retours} retours", "Je vous montre la maquette de votre site. Vous pouvez demander {retours} retours avant de la valider."),
-    ("Livré sous {delai}", "Une fois la maquette validée et vos photos reçues, votre site est livré et mis en ligne sous {delai}."),
-    ("Suivi mensuel", "Hébergement et modifications chaque mois, selon la formule choisie. Sans durée minimale."),
+    ("On échange", "Par téléphone ou par email, vous me parlez de votre métier, de vos services et de votre zone. Je note tout dans une fiche."),
+    ("Maquette et {retours} retours", "J'écris les textes et je vous montre la maquette. Vous pouvez demander {retours} retours avant de la valider."),
+    ("Livré sous {delai}", "Une fois la maquette validée et vos photos reçues, votre site est en ligne sous {delai}."),
+    ("Suivi mensuel", "Je garde votre site en ligne et je fais vos modifications chaque mois, selon la formule choisie. Sans durée minimale."),
 ]
 
 
@@ -467,8 +467,8 @@ def page_accueil():
 <div class="contenu">
 <h2 id="qui-titre">Qui je suis</h2>
 <div class="qui-texte">
-<p class="qui-accroche">Je m'appelle {e(S["nomLegal"])}, on m'appelle Abdel. Je crée des sites vitrines pour tous les professionnels (artisans, restaurants, commerces et bien d'autres), partout en France, à distance.</p>
-<p class="qui-suite">Mes deux démos montrent ma façon de travailler. Vous parlez directement à la personne qui fait votre site, du premier appel au suivi mensuel.</p>
+<p class="qui-accroche">Je m'appelle {e(S["nomLegal"])}, on m'appelle Abdel. Je crée des sites vitrines pour les artisans et les indépendants, partout en France, à distance.</p>
+<p class="qui-suite">Je fais chaque site moi-même, du premier appel à la mise en ligne. Quand vous appelez, c'est moi qui réponds ou qui vous rappelle, et c'est encore moi qui fais vos modifications chaque mois.</p>
 </div>
 </div>
 </section>
