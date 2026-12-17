@@ -154,23 +154,13 @@ def entete_legale():
 # ---------------------------------------------------------------- accueil
 
 def apercu_hero():
+    """Vraies captures de la démo Plomberie Duval (outils : capture faite depuis plomberie.abdelben.fr)."""
     return """<figure class="apercu">
-<div class="apercu-scene" aria-hidden="true">
-<div class="apercu-echelle">
-<div class="apercu-portable"><div class="ecran ecran-large">
-<div class="ecran-haut"><span class="ecran-marque">Plomberie Duval</span><span class="ecran-pastille">Appeler</span></div>
-<div class="ecran-hero"><span class="ecran-titre">Plombier chauffagiste à Metz</span><span class="ecran-sous">Dépannage, installation et entretien</span><span class="ecran-bouton">Demander une intervention</span></div>
-<div class="ecran-tuiles"><span>Dépannage</span><span>Chauffage</span><span>Salle de bain</span></div>
-</div></div>
-<div class="apercu-socle"></div>
-<div class="apercu-telephone"><div class="ecran ecran-mobile">
-<div class="ecran-haut">Plomberie Duval</div>
-<div class="ecran-hero"><span class="ecran-titre">Plombier chauffagiste à Metz</span><span class="ecran-trait"></span><span class="ecran-bouton">Appeler</span></div>
-<div class="ecran-blocs"><span></span><span></span><span></span></div>
-</div></div>
+<div class="apercu-scene">
+<div class="apercu-ordi"><img src="/images/hero-duval-ordi.webp" srcset="/images/hero-duval-ordi-560.webp 560w, /images/hero-duval-ordi.webp 1120w" sizes="(min-width: 64rem) 560px, calc(100vw - 72px)" alt="Page d'accueil de la démo Plomberie Duval sur ordinateur" width="1120" height="700" fetchpriority="high"></div>
+<div class="apercu-tel"><img src="/images/hero-duval-tel.webp" alt="La même page sur téléphone" width="300" height="624" decoding="async"></div>
 </div>
-</div>
-<figcaption class="petit">Aperçu de la démo Plomberie Duval, entreprise fictive.</figcaption>
+<figcaption class="petit">Démo Plomberie Duval, entreprise fictive.</figcaption>
 </figure>"""
 
 
@@ -426,16 +416,17 @@ def page_accueil():
 <header class="entete">
 <div class="contenu">
 <a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a>
-<nav class="nav" aria-label="Menu principal"><a class="nav-lien" href="#demos">Démos</a><a class="nav-lien" href="#offre">Offre</a><a class="nav-lien" href="#devis">Devis</a><a class="bouton bouton-plein" href="#devis">Demander un devis</a></nav>
+<nav class="nav" aria-label="Menu principal"><a class="nav-lien" href="#demos">Démos</a><a class="nav-lien" href="#offre">Offre</a><a class="nav-lien" href="#devis">Devis</a><a class="bouton bouton-plein" href="#devis">Demander mon devis gratuit</a></nav>
 </div>
 </header>
 <main id="contenu">
 <section class="hero" aria-labelledby="hero-titre">
 <div class="contenu">
 <div class="hero-texte">
-<h1 id="hero-titre">Un site vitrine professionnel pour votre entreprise, livré sous {e(O["creation"]["delai"])}, partout en France</h1>
-<p class="hero-chapo">Site vitrine pour tous les professionnels : artisans, restaurants, commerces et bien d'autres.<span class="hero-chapo-suite"> Vos clients découvrent vos services, voient où vous intervenez et vous appellent en un geste, depuis leur téléphone.</span></p>
-<div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander un devis</a><a class="bouton" href="#demos">Voir les démos</a></div>
+<p class="hero-sur">Sites vitrines pour artisans et indépendants</p>
+<h1 id="hero-titre">Votre site d'artisan livré en {e(O["creation"]["delai"])}, pour {euros(O["creation"]["prix"])}</h1>
+<p class="hero-chapo">Vos services, votre zone et votre numéro, lisibles sur téléphone. J'écris les textes et je construis le site, vous relisez et vous validez.</p>
+<div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander mon devis gratuit</a><a class="bouton" href="#demos">Voir les démos</a></div>
 <p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
 </div>
 {apercu_hero()}
