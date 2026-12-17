@@ -146,7 +146,7 @@ h2 { font-size: var(--t-h2); line-height: 1.2; }
 p, ul, ol, dl, dd, figure { margin: 0; }
 a { color: var(--accent-fonce); text-underline-offset: 3px; }
 img { max-width: 100%; height: auto; display: block; }
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible,
 [tabindex]:focus-visible, iframe:focus-visible { outline: var(--focus); outline-offset: 3px; }
 .etape-libelle:focus-visible, .devis-envoye:focus-visible, .alerte:focus-visible { outline-offset: 6px; }
 [hidden] { display: none !important; }
@@ -216,6 +216,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .hero-chapo { margin-top: 14px; font-size: var(--t-chapo); max-width: 46ch; color: var(--brun); }
 .hero-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
 .hero-mention { margin-top: 16px; max-width: 480px; }
+/* Tablette : boutons côte à côte, à leur largeur naturelle */
+@media (min-width: 40rem) { .hero-actions { flex-direction: row; } }
 .hero-texte > h1, .hero-actions { animation: arrivee var(--duree-arrivee) var(--courbe) both; }
 .hero-actions { animation-delay: 80ms; }
 @keyframes arrivee { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

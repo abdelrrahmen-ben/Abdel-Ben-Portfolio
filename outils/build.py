@@ -157,8 +157,8 @@ def apercu_hero():
     """Vraies captures de la démo Plomberie Duval (outils : capture faite depuis plomberie.abdelben.fr)."""
     return """<figure class="apercu">
 <div class="apercu-scene">
-<div class="apercu-ordi"><img src="/images/hero-duval-ordi.webp" srcset="/images/hero-duval-ordi-560.webp 560w, /images/hero-duval-ordi.webp 1120w" sizes="(min-width: 64rem) 560px, calc(100vw - 72px)" alt="Page d'accueil de la démo Plomberie Duval sur ordinateur" width="1120" height="700" fetchpriority="high"></div>
-<div class="apercu-tel"><img src="/images/hero-duval-tel.webp" alt="La même page sur téléphone" width="300" height="624" decoding="async"></div>
+<div class="apercu-ordi"><img src="/images/hero-duval-ordi.webp" srcset="/images/hero-duval-ordi-560.webp 560w, /images/hero-duval-ordi.webp 1120w" sizes="(min-width: 64rem) 440px, calc(78vw - 44px)" alt="Page d'accueil de la démo Plomberie Duval sur ordinateur" width="1120" height="700" fetchpriority="high"></div>
+<div class="apercu-tel"><img src="/images/hero-duval-tel.webp" srcset="/images/hero-duval-tel-150.webp 150w, /images/hero-duval-tel.webp 300w" sizes="(min-width: 64rem) 150px, 24vw" alt="La même page sur téléphone" width="300" height="624" decoding="async"></div>
 </div>
 <figcaption class="petit">Démo Plomberie Duval, entreprise fictive.</figcaption>
 </figure>"""
@@ -418,7 +418,7 @@ def page_accueil():
     noms = [d["titre"] for d in S["demos"]]
     noms_txt = noms[0] if nb == 1 else ", ".join(noms[:-1]) + " et " + noms[-1]
     fictives = "est une entreprise fictive. Son site est construit" if nb == 1 else "sont des entreprises fictives. Leurs sites sont construits"
-    description = (f"{S['nom']}, {S['metier'].lower()} : site vitrine pour professionnels, livré sous {O['creation']['delai']}. "
+    description = (f"{S['nom']}, {S['metier'].lower()} : sites vitrines pour artisans, livrés sous {O['creation']['delai']}. "
                    f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
     jsonld = {
         "@context": "https://schema.org",
@@ -442,7 +442,7 @@ def page_accueil():
                        "priceSpecification": {"@type": "UnitPriceSpecification", "price": f["prixMois"],
                                               "priceCurrency": "EUR", "unitCode": "MON"}})
     jsonld["makesOffer"] = offres
-    return tete(f"{S['nom']}, création de site vitrine pour professionnels", description, "/") + f"""<body>
+    return tete(f"{S['nom']}, site vitrine pour artisans et indépendants", description, "/") + f"""<body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
 <header class="entete">
 <div class="contenu">

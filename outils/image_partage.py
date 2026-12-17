@@ -26,8 +26,8 @@ body{{margin:0;width:1200px;height:630px;background:#F6F1E7;color:#2B2622;font-f
 h1{{font:700 64px/1.1 A,sans-serif;letter-spacing:-0.02em;margin:56px 0 0;max-width:960px}}
 p{{font-size:28px;color:#5E544A;margin:auto 0 0}}
 </style></head><body><div class="cadre"><img class="logo" alt="" src="data:image/svg+xml;base64,{base64.b64encode((PUBLIC / "images" / "logo-abdel-ben.svg").read_bytes()).decode()}">
-<h1>Un site vitrine professionnel pour votre entreprise, livré sous une semaine ouvrée</h1>
-<p>Sites vitrines pour les professionnels, partout en France · abdelben.fr</p></div></body></html>"""
+<h1>Votre site d'artisan livré en une semaine ouvrée, pour 990&nbsp;€</h1>
+<p>Sites vitrines pour artisans et indépendants, partout en France · abdelben.fr</p></div></body></html>"""
 
 
 async def main():

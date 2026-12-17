@@ -62,3 +62,12 @@ Les 8 acceptées. SIRET, adresse, téléphone et conditions des CGV remplis le 1
 - En-tête : `public/images/logo-abdel-ben.svg` (horizontal encre), hauteur `--logo-haut` dans `:root` (38 px téléphone = 129 px de large, minimum 120 px ; 44 px ordinateur).
 - Favicons et `site.webmanifest` copiés tels quels à la racine de `public/` (plus générés par `build.py`).
 - Image de partage régénérée avec le logo : `python3 outils/image_partage.py`.
+
+
+## Refonte du 17/12/2026
+- Couleurs (dans `:root` de `public/style.css`) : un seul fond crème #F7F3EC, cartes #FFFDF9, texte #1B1916, texte secondaire #5A5148, une seule couleur d'action brique #A4442A (survol #82351F). `outils/maquette-tokens.md` décrit l'ancienne maquette (bleu) : il n'est plus à jour.
+- Titres en Archivo 600 (et non 700), textes en Source Serif 4. Grand titre 46 px sur ordinateur.
+- Cible : artisans et indépendants. Textes du site client rédigés par Abdel, photos fournies par le client (repris dans les CGV).
+- Visuel du haut : vraies captures de plomberie.abdelben.fr (`images/hero-duval-*.webp`), à refaire si la démo change.
+- Section « Vos questions » : fonction `questions()` dans `build.py`, réponses tirées de SITE quand c'est un chiffre.
+- Aucune carte « Prochaine démo » : flèches sur ordinateur à partir de 4 démos, sinon les cartes se partagent la largeur.

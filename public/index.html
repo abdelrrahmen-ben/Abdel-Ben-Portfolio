@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Abdel Ben, création de site vitrine pour professionnels</title>
-<meta name="description" content="Abdel Ben, développeur web freelance : site vitrine pour professionnels, livré sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.">
+<title>Abdel Ben, site vitrine pour artisans et indépendants</title>
+<meta name="description" content="Abdel Ben, développeur web freelance : sites vitrines pour artisans, livrés sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.">
 <link rel="canonical" href="https://abdelben.fr/">
 <meta name="theme-color" content="#F6F1E7">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_FR">
-<meta property="og:title" content="Abdel Ben, création de site vitrine pour professionnels">
-<meta property="og:description" content="Abdel Ben, développeur web freelance : site vitrine pour professionnels, livré sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.">
+<meta property="og:title" content="Abdel Ben, site vitrine pour artisans et indépendants">
+<meta property="og:description" content="Abdel Ben, développeur web freelance : sites vitrines pour artisans, livrés sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.">
 <meta property="og:url" content="https://abdelben.fr/">
 <meta property="og:image" content="https://abdelben.fr/images/partage.jpg">
 <meta property="og:image:width" content="1200">
@@ -146,7 +146,7 @@ h2 { font-size: var(--t-h2); line-height: 1.2; }
 p, ul, ol, dl, dd, figure { margin: 0; }
 a { color: var(--accent-fonce); text-underline-offset: 3px; }
 img { max-width: 100%; height: auto; display: block; }
-a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible,
+a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible,
 [tabindex]:focus-visible, iframe:focus-visible { outline: var(--focus); outline-offset: 3px; }
 .etape-libelle:focus-visible, .devis-envoye:focus-visible, .alerte:focus-visible { outline-offset: 6px; }
 [hidden] { display: none !important; }
@@ -216,6 +216,8 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .hero-chapo { margin-top: 14px; font-size: var(--t-chapo); max-width: 46ch; color: var(--brun); }
 .hero-actions { display: flex; flex-direction: column; gap: 12px; margin-top: 20px; }
 .hero-mention { margin-top: 16px; max-width: 480px; }
+/* Tablette : boutons côte à côte, à leur largeur naturelle */
+@media (min-width: 40rem) { .hero-actions { flex-direction: row; } }
 .hero-texte > h1, .hero-actions { animation: arrivee var(--duree-arrivee) var(--courbe) both; }
 .hero-actions { animation-delay: 80ms; }
 @keyframes arrivee { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -621,8 +623,8 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 </div>
 <figure class="apercu">
 <div class="apercu-scene">
-<div class="apercu-ordi"><img src="/images/hero-duval-ordi.webp" srcset="/images/hero-duval-ordi-560.webp 560w, /images/hero-duval-ordi.webp 1120w" sizes="(min-width: 64rem) 560px, calc(100vw - 72px)" alt="Page d'accueil de la démo Plomberie Duval sur ordinateur" width="1120" height="700" fetchpriority="high"></div>
-<div class="apercu-tel"><img src="/images/hero-duval-tel.webp" alt="La même page sur téléphone" width="300" height="624" decoding="async"></div>
+<div class="apercu-ordi"><img src="/images/hero-duval-ordi.webp" srcset="/images/hero-duval-ordi-560.webp 560w, /images/hero-duval-ordi.webp 1120w" sizes="(min-width: 64rem) 440px, calc(78vw - 44px)" alt="Page d'accueil de la démo Plomberie Duval sur ordinateur" width="1120" height="700" fetchpriority="high"></div>
+<div class="apercu-tel"><img src="/images/hero-duval-tel.webp" srcset="/images/hero-duval-tel-150.webp 150w, /images/hero-duval-tel.webp 300w" sizes="(min-width: 64rem) 150px, 24vw" alt="La même page sur téléphone" width="300" height="624" decoding="async"></div>
 </div>
 <figcaption class="petit">Démo Plomberie Duval, entreprise fictive.</figcaption>
 </figure>
@@ -858,6 +860,6 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <a class="bouton bouton-plein" data-fd-onglet-banniere target="_blank" rel="noopener noreferrer">Ouvrir dans un nouvel onglet</a></div>
 <div class="fd-capture" tabindex="0" aria-label="Capture de la démo, à faire défiler"><p class="fd-capture-texte"></p></div>
 </div></template>
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfessionalService", "name": "Abdel Ben", "description": "Abdel Ben, développeur web freelance : site vitrine pour professionnels, livré sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.", "url": "https://abdelben.fr", "email": "contact@abdelben.fr", "areaServed": {"@type": "Country", "name": "France"}, "founder": {"@type": "Person", "name": "Abd-Elrahmen Ben Ammar"}, "telephone": "+33771046189", "address": {"@type": "PostalAddress", "streetAddress": "4, rue Anne Frank", "postalCode": "91700", "addressLocality": "Sainte-Geneviève-des-Bois", "addressCountry": "FR"}, "makesOffer": [{"@type": "Offer", "name": "Création du site vitrine", "price": 990, "priceCurrency": "EUR"}, {"@type": "Offer", "name": "Formule Hébergement", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 30, "priceCurrency": "EUR", "unitCode": "MON"}}, {"@type": "Offer", "name": "Formule Hébergement + maintenance", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 50, "priceCurrency": "EUR", "unitCode": "MON"}}]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "ProfessionalService", "name": "Abdel Ben", "description": "Abdel Ben, développeur web freelance : sites vitrines pour artisans, livrés sous une semaine ouvrée. 990 € puis dès 30 € par mois. Partout en France.", "url": "https://abdelben.fr", "email": "contact@abdelben.fr", "areaServed": {"@type": "Country", "name": "France"}, "founder": {"@type": "Person", "name": "Abd-Elrahmen Ben Ammar"}, "telephone": "+33771046189", "address": {"@type": "PostalAddress", "streetAddress": "4, rue Anne Frank", "postalCode": "91700", "addressLocality": "Sainte-Geneviève-des-Bois", "addressCountry": "FR"}, "makesOffer": [{"@type": "Offer", "name": "Création du site vitrine", "price": 990, "priceCurrency": "EUR"}, {"@type": "Offer", "name": "Formule Hébergement", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 30, "priceCurrency": "EUR", "unitCode": "MON"}}, {"@type": "Offer", "name": "Formule Hébergement + maintenance", "priceCurrency": "EUR", "priceSpecification": {"@type": "UnitPriceSpecification", "price": 50, "priceCurrency": "EUR", "unitCode": "MON"}}]}</script>
 </body>
 </html>
