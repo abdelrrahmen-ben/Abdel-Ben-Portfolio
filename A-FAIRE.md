@@ -18,7 +18,7 @@ Le détail des clics est dans `worker-devis/LISEZ-MOI.md`.
 
 ## B. Décisions à prendre
 
-- [ ] **5. Statistiques de visites** (facultatif) : activer ou non Cloudflare Web Analytics. C'est gratuit et ne demande pas de bandeau de cookies. L'activation se fait dans votre compte, puis Claude adapte le site et la page de confidentialité.
+- [x] **5. Statistiques de visites** : Cloudflare Web Analytics activé et autorisé sur le site (17/12/2026). Les chiffres sont dans votre compte Cloudflare, rubrique Web Analytics.
 - [ ] **6. Pages légales des démos** : elles contiennent encore des « [À COMPLÉTER] » (assureur, médiateur, moyens de paiement…), car ce sont des entreprises fictives. À décider : les laisser ainsi ou les remplacer par une mention claire « entreprise fictive ».
 
 ## C. À faire relire

@@ -541,7 +541,7 @@ def page_mentions():
 def page_confidentialite():
     origines = sorted({origine(d["adresse"]) for d in S["demos"] if origine(d["adresse"])})
     demos_txt = ", ".join(origines) if origines else A_COMPLETER
-    return tete(f"Confidentialité, {S['nom']}", "Politique de confidentialité : données du formulaire de devis, durée de conservation, vos droits. Aucun cookie, aucune mesure d'audience.", "/confidentialite") + entete_legale() + f"""<main class="legal">
+    return tete(f"Confidentialité, {S['nom']}", "Politique de confidentialité : données du formulaire de devis, mesure d'audience sans cookie, durée de conservation, vos droits.", "/confidentialite") + entete_legale() + f"""<main class="legal">
 <h1>Politique de confidentialité</h1>
 <p>Dernière mise à jour : {v(L["miseAJour"])}</p>
 <h2>Responsable du traitement</h2>
@@ -552,19 +552,20 @@ def page_confidentialite():
 <tbody>
 <tr><td>Répondre à une demande de devis (formulaire en 3 étapes)</td><td>Activité, nombre de pages, formule choisie, nom, entreprise, téléphone ou email, description du projet (facultative)</td><td>Mesures précontractuelles prises à votre demande (art. 6.1.b du RGPD)</td><td>3 ans après le dernier contact sans suite ; si vous devenez client, durée du contrat puis délais légaux</td></tr>
 <tr><td>Gestion des clients, devis et factures</td><td>Identité, coordonnées, éléments du devis et des factures</td><td>Contrat ; obligation légale</td><td>Durée du contrat + 5 ans ; pièces comptables 10 ans</td></tr>
+<tr><td>Mesure d'audience (Cloudflare Web Analytics)</td><td>Page consultée, page de provenance, type de navigateur et d'appareil, pays, temps de chargement. Aucun cookie, aucun identifiant enregistré sur votre appareil.</td><td>Intérêt légitime (connaître la fréquentation du site et sa vitesse)</td><td>Statistiques globales ; durée fixée par Cloudflare, qui ne la publie pas</td></tr>
 <tr><td>Sécurité du site (journaux techniques de l'hébergeur)</td><td>Adresse IP, date, page demandée, navigateur</td><td>Intérêt légitime (sécurité du site)</td><td>Durée fixée par l'hébergeur, qui ne la publie pas</td></tr>
 </tbody>
 </table></div>
 <h2>Caractère obligatoire</h2>
 <p>L'activité, le nombre de pages, la formule, le nom, l'entreprise et un téléphone ou un email sont nécessaires pour vous répondre. La description du projet est facultative.</p>
 <h2>Destinataires</h2>
-<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
+<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site et mesure d'audience ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
 <h2>Transferts hors de l'Union européenne</h2>
 <p>L'hébergeur peut traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. est certifiée au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
 <h2>Fenêtre de démonstration</h2>
 <p>Le bouton « Parcourir la démo » ouvre, dans une fenêtre de ce site, un site de démonstration d'entreprise fictive hébergé à une autre adresse ({demos_txt}). Le site de démonstration est chargé seulement quand vous ouvrez cette fenêtre : votre navigateur contacte alors son hébergeur (adresse IP, page demandée). Le lien « Ouvrir dans un nouvel onglet » vous fait quitter ce site.</p>
 <h2>Cookies et traceurs</h2>
-<p>Ce site ne dépose aucun cookie publicitaire, de mesure d'audience ou de réseau social, et n'utilise aucun traceur nécessitant votre consentement. Les polices, images et scripts sont servis depuis ce domaine : aucune donnée n'est transmise à des tiers pendant votre visite, hors l'hébergeur et, si vous l'ouvrez, la fenêtre de démonstration. C'est pourquoi aucun bandeau de cookies ne s'affiche. Si cela change, un outil de choix vous sera proposé avant tout dépôt.</p>
+<p>Ce site ne dépose aucun cookie et n'utilise aucun traceur nécessitant votre consentement. La mesure d'audience (Cloudflare Web Analytics) fonctionne sans cookie et sans rien enregistrer sur votre appareil : elle produit uniquement des statistiques globales de fréquentation. Les polices et images sont servies depuis ce domaine ; le script de mesure d'audience est chargé depuis static.cloudflareinsights.com, un service de Cloudflare, déjà hébergeur du site. Si vous l'ouvrez, la fenêtre de démonstration contacte aussi l'hébergeur de la démo. C'est pourquoi aucun bandeau de cookies ne s'affiche.</p>
 <h2>Vos droits</h2>
 <p>Vous pouvez accéder à vos données, les rectifier, les effacer, vous opposer à leur traitement, en limiter l'usage, demander leur portabilité et définir des directives après votre décès. Écrivez à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a> ; réponse sous un mois. Vous pouvez aussi adresser une réclamation à la CNIL (cnil.fr, 3 place de Fontenoy, TSA 80715, 75334 Paris Cedex 07).</p>
 <h2>Sécurité</h2>
@@ -641,7 +642,8 @@ def headers():
     ep = origine(S["formulaire"]["endpoint"])
     connect = "'self'" + (f" {ep}" if ep else "")
     form_action = "'self'" + (f" {ep}" if ep else "")
-    csp = (f"default-src 'self'; script-src 'self'; style-src '{STYLE_EMPREINTE}'; img-src 'self'; font-src 'self'; "
+    # Statistiques de visites : Cloudflare Web Analytics, script ajouté par Cloudflare, envoi vers /cdn-cgi/rum (même domaine).
+    csp = (f"default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src '{STYLE_EMPREINTE}'; img-src 'self'; font-src 'self'; "
            f"connect-src {connect}; frame-src {frame_src}; form-action {form_action}; "
            f"base-uri 'none'; object-src 'none'; frame-ancestors 'none'; manifest-src 'self'; upgrade-insecure-requests")
     return f"""# Généré par outils/build.py : ne pas modifier à la main.
