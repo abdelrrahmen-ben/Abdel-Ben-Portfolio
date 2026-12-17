@@ -249,7 +249,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   padding: 4px var(--marge) 4px; scroll-padding-left: var(--marge);
 }
 .demos-piste::-webkit-scrollbar { display: none; }
-.carte-demo, .carte-avenir { flex: 0 0 300px; scroll-snap-align: start; border-radius: var(--rayon-carte); }
+.carte-demo { flex: 0 0 300px; scroll-snap-align: start; border-radius: var(--rayon-carte); }
 .carte-demo { border: 1px solid var(--filet); background: var(--creme); overflow: hidden; display: flex; flex-direction: column; }
 .carte-image { position: relative; aspect-ratio: 16 / 10; background: var(--sable); display: flex; align-items: center; justify-content: center; font-size: var(--t-petit); color: var(--brun); }
 .carte-image img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -260,25 +260,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .carte-texte { margin-top: 10px; font-size: 15px; }
 .carte-corps .bouton { width: 100%; margin-top: auto; }
 .carte-texte + .bouton { margin-top: 14px; }
-.carte-avenir {
-  border: 2px dashed var(--contour); display: flex; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; font: 400 20px var(--police-titre); color: var(--brun); min-height: 300px;
-}
 .contenu-piste { padding: 0; }
 .demos-pied { padding: 0 var(--marge);  display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 @media (min-width: 64rem) {
   .demos-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
   .demos-tete .demos-boutons { display: flex; }
-  /* Sur ordinateur, flèches seulement à partir de 4 cartes (3 démos + « Prochaine démo »). */
+  /* Sur ordinateur, flèches seulement à partir de 4 démos ; en dessous, les cartes se partagent la largeur. */
   .demos-sans-fleches .demos-tete .demos-boutons { display: none; }
+  .demos-sans-fleches .carte-demo { flex: 1 1 0; }
   .demos-pied { display: none; }
   .contenu-piste { padding: 0 var(--marge); }
   .demos-piste { gap: 24px; margin-top: 36px; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }
-  .carte-demo, .carte-avenir { flex-basis: 330px; }
+  .carte-demo { flex-basis: 330px; }
   .carte-corps { padding: 20px; }
   .carte-corps h3 { font-size: 22px; }
   .etiquette { left: 12px; top: 12px; }
-  .carte-avenir { font-size: 21px; }
   .carte-texte + .bouton { margin-top: 16px; }
 }
 
@@ -583,7 +579,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .bouton:active { transform: none; }
 }</style>
-<script src="/site.js" integrity="sha384-bPdtiJ1y06pcs/TPX7NLsPtADY+dW6odl0phb5qpq9uQcyiuJNK3XOItANHMX9r1" defer></script>
+<script src="/site.js" integrity="sha384-M8AKB1jSBymhMx7AiBn5FPSIL11lhcB9eQuvWuwCnU3AZGxFyHe5UMamv9Rq2jRg" defer></script>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
@@ -615,30 +611,29 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 
 <section id="demos" class="section section-papier demos demos-sans-fleches" aria-labelledby="demos-titre">
 <div class="contenu demos-tete">
-<div><h2 id="demos-titre">Deux démos à parcourir</h2><p class="demos-intro">Faites défiler chaque site comme le ferait un visiteur de votre futur client. Site de démonstration, entreprise fictive.</p></div>
+<div><h2 id="demos-titre">Deux sites que j&#x27;ai construits</h2><p class="demos-intro">Plomberie Duval et Atelier Garnier Rénovation sont des entreprises fictives. Leurs sites sont construits comme ceux que je livre : ouvrez-les et parcourez-les comme le ferait un de vos clients.</p></div>
 <div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div>
 </div>
 <div class="contenu contenu-piste">
 <div id="demos-piste" class="demos-piste" tabindex="0" aria-label="Liste des démos, défilement horizontal">
 <article class="carte-demo">
-<div class="carte-image"><img src="/images/demo-duval-carte.webp" srcset="/images/demo-duval-carte-330.webp 330w, /images/demo-duval-carte-540.webp 540w, /images/demo-duval-carte.webp 660w" sizes="(min-width: 64rem) 328px, 298px" alt="Page d'accueil du site de démonstration Plomberie Duval" width="660" height="412" loading="lazy" decoding="async"><span class="etiquette">Entreprise fictive</span></div>
+<div class="carte-image"><img src="/images/demo-duval-carte.webp" srcset="/images/demo-duval-carte-330.webp 330w, /images/demo-duval-carte-540.webp 540w, /images/demo-duval-carte.webp 660w, /images/demo-duval-carte-1100.webp 1100w" sizes="(min-width: 64rem) 508px, 298px" alt="Page d'accueil du site de démonstration Plomberie Duval" width="660" height="412" loading="lazy" decoding="async"><span class="etiquette">Entreprise fictive</span></div>
 <div class="carte-corps">
 <h3>Plomberie Duval, Metz</h3>
 <p class="petit">Plombier chauffagiste</p>
-<p class="carte-texte">Services, zone d&#x27;intervention et appel direct, pensés pour un client pressé sur téléphone.</p>
+<p class="carte-texte">Un site de dépannage : bouton d&#x27;appel en haut de page, tarifs affichés avant intervention, communes desservies.</p>
 <a class="bouton" href="https://plomberie.abdelben.fr/" data-demo-ouvrir="0" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> Plomberie Duval</span></a>
 </div>
 </article>
 <article class="carte-demo">
-<div class="carte-image"><img src="/images/demo-garnier-carte.webp" srcset="/images/demo-garnier-carte-330.webp 330w, /images/demo-garnier-carte-540.webp 540w, /images/demo-garnier-carte.webp 660w" sizes="(min-width: 64rem) 328px, 298px" alt="Page d'accueil du site de démonstration Atelier Garnier Rénovation" width="660" height="412" loading="lazy" decoding="async"><span class="etiquette">Entreprise fictive</span></div>
+<div class="carte-image"><img src="/images/demo-garnier-carte.webp" srcset="/images/demo-garnier-carte-330.webp 330w, /images/demo-garnier-carte-540.webp 540w, /images/demo-garnier-carte.webp 660w, /images/demo-garnier-carte-1100.webp 1100w" sizes="(min-width: 64rem) 508px, 298px" alt="Page d'accueil du site de démonstration Atelier Garnier Rénovation" width="660" height="412" loading="lazy" decoding="async"><span class="etiquette">Entreprise fictive</span></div>
 <div class="carte-corps">
 <h3>Atelier Garnier Rénovation, Lyon</h3>
 <p class="petit">Rénovation intérieure</p>
-<p class="carte-texte">Prestations, réalisations et demande de devis, présentées simplement.</p>
+<p class="carte-texte">Un site de rénovation : chantiers en photos, déroulé d&#x27;un chantier, demande de devis en 3 étapes avec photos.</p>
 <a class="bouton" href="https://renovation.abdelben.fr/" data-demo-ouvrir="1" aria-haspopup="dialog">Parcourir la démo<span class="visuellement-cache"> Atelier Garnier Rénovation</span></a>
 </div>
 </article>
-<div class="carte-avenir">Prochaine démo bientôt disponible</div>
 </div>
 <div class="demos-pied"><span id="demos-compteur" class="petit" aria-live="polite">Démo 1 sur 2</span><div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div></div>
 </div>

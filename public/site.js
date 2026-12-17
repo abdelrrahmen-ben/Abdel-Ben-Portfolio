@@ -89,7 +89,7 @@ const SITE = {
       "titre": "Plomberie Duval",
       "ville": "Metz",
       "metier": "Plombier chauffagiste",
-      "description": "Services, zone d'intervention et appel direct, pensés pour un client pressé sur téléphone.",
+      "description": "Un site de dépannage : bouton d'appel en haut de page, tarifs affichés avant intervention, communes desservies.",
       "adresse": "https://plomberie.abdelben.fr/",
       "integrable": true,
       "capture": "/images/demo-duval-carte.webp",
@@ -101,7 +101,7 @@ const SITE = {
       "titre": "Atelier Garnier Rénovation",
       "ville": "Lyon",
       "metier": "Rénovation intérieure",
-      "description": "Prestations, réalisations et demande de devis, présentées simplement.",
+      "description": "Un site de rénovation : chantiers en photos, déroulé d'un chantier, demande de devis en 3 étapes avec photos.",
       "adresse": "https://renovation.abdelben.fr/",
       "integrable": true,
       "capture": "/images/demo-garnier-carte.webp",
@@ -129,7 +129,7 @@ const SITE = {
   /* ---------- Défilement des cartes de démo (Précédent / Suivant) ---------- */
   const piste = $("#demos-piste");
   if (piste) {
-    const cartes = $$(".carte-demo, .carte-avenir", piste);
+    const cartes = $$(".carte-demo", piste);
     const compteur = $("#demos-compteur");
     const nbDemos = SITE.demos.length;
     const pas = () => {

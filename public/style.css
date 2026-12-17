@@ -224,7 +224,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   padding: 4px var(--marge) 4px; scroll-padding-left: var(--marge);
 }
 .demos-piste::-webkit-scrollbar { display: none; }
-.carte-demo, .carte-avenir { flex: 0 0 300px; scroll-snap-align: start; border-radius: var(--rayon-carte); }
+.carte-demo { flex: 0 0 300px; scroll-snap-align: start; border-radius: var(--rayon-carte); }
 .carte-demo { border: 1px solid var(--filet); background: var(--creme); overflow: hidden; display: flex; flex-direction: column; }
 .carte-image { position: relative; aspect-ratio: 16 / 10; background: var(--sable); display: flex; align-items: center; justify-content: center; font-size: var(--t-petit); color: var(--brun); }
 .carte-image img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
@@ -235,25 +235,21 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .carte-texte { margin-top: 10px; font-size: 15px; }
 .carte-corps .bouton { width: 100%; margin-top: auto; }
 .carte-texte + .bouton { margin-top: 14px; }
-.carte-avenir {
-  border: 2px dashed var(--contour); display: flex; align-items: center; justify-content: center;
-  text-align: center; padding: 24px; font: 400 20px var(--police-titre); color: var(--brun); min-height: 300px;
-}
 .contenu-piste { padding: 0; }
 .demos-pied { padding: 0 var(--marge);  display: flex; align-items: center; justify-content: space-between; margin-top: 16px; }
 @media (min-width: 64rem) {
   .demos-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 32px; }
   .demos-tete .demos-boutons { display: flex; }
-  /* Sur ordinateur, flèches seulement à partir de 4 cartes (3 démos + « Prochaine démo »). */
+  /* Sur ordinateur, flèches seulement à partir de 4 démos ; en dessous, les cartes se partagent la largeur. */
   .demos-sans-fleches .demos-tete .demos-boutons { display: none; }
+  .demos-sans-fleches .carte-demo { flex: 1 1 0; }
   .demos-pied { display: none; }
   .contenu-piste { padding: 0 var(--marge); }
   .demos-piste { gap: 24px; margin-top: 36px; padding-left: 0; padding-right: 0; scroll-padding-left: 0; }
-  .carte-demo, .carte-avenir { flex-basis: 330px; }
+  .carte-demo { flex-basis: 330px; }
   .carte-corps { padding: 20px; }
   .carte-corps h3 { font-size: 22px; }
   .etiquette { left: 12px; top: 12px; }
-  .carte-avenir { font-size: 21px; }
   .carte-texte + .bouton { margin-top: 16px; }
 }
 

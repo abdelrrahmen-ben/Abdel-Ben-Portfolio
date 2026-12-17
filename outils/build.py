@@ -166,10 +166,12 @@ def apercu_hero():
 
 def cartes_demos():
     morceaux = []
+    nb = len(S["demos"])
+    taille_ordi = 330 if nb >= 4 else round((1040 - 24 * (nb - 1)) / nb)  # cartes élargies quand il y en a moins de 4
     for i, d in enumerate(S["demos"]):
         if d.get("capture"):
             base = d["capture"].rsplit(".", 1)[0]
-            srcset = f'srcset="{e(base)}-330.webp 330w, {e(base)}-540.webp 540w, {e(d["capture"])} 660w" sizes="(min-width: 64rem) 328px, 298px" '
+            srcset = f'srcset="{e(base)}-330.webp 330w, {e(base)}-540.webp 540w, {e(d["capture"])} 660w, {e(base)}-1100.webp 1100w" sizes="(min-width: 64rem) {taille_ordi}px, 298px" '
             image = f'<img src="{e(d["capture"])}" {srcset}alt="Page d\'accueil du site de démonstration {e(d["titre"])}" width="660" height="412" loading="lazy" decoding="async">'
         else:
             image = '<span>Capture à venir</span>'
@@ -183,7 +185,6 @@ def cartes_demos():
 </div>
 </article>""")
     # Toujours une seule case vide après les démos, quel que soit leur nombre.
-    morceaux.append('<div class="carte-avenir">Prochaine démo bientôt disponible</div>')
     return "\n".join(morceaux)
 
 
@@ -385,8 +386,11 @@ def barre_action():
 
 def page_accueil():
     nb = len(S["demos"])
-    nombres = {1: "Une démo", 2: "Deux démos", 3: "Trois démos", 4: "Quatre démos"}
-    titre_demos = nombres.get(nb, f"{nb} démos") + " à parcourir"
+    nombres = {2: "Deux", 3: "Trois", 4: "Quatre", 5: "Cinq", 6: "Six"}
+    titre_demos = "Un site que j'ai construit" if nb == 1 else f"{nombres.get(nb, nb)} sites que j'ai construits"
+    noms = [d["titre"] for d in S["demos"]]
+    noms_txt = noms[0] if nb == 1 else ", ".join(noms[:-1]) + " et " + noms[-1]
+    fictives = "est une entreprise fictive. Son site est construit" if nb == 1 else "sont des entreprises fictives. Leurs sites sont construits"
     description = (f"{S['nom']}, {S['metier'].lower()} : site vitrine pour professionnels, livré sous {O['creation']['delai']}. "
                    f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
     jsonld = {
@@ -433,9 +437,9 @@ def page_accueil():
 </div>
 </section>
 
-<section id="demos" class="section section-papier demos{'' if nb + 1 >= 4 else ' demos-sans-fleches'}" aria-labelledby="demos-titre">
+<section id="demos" class="section section-papier demos{'' if nb >= 4 else ' demos-sans-fleches'}" aria-labelledby="demos-titre">
 <div class="contenu demos-tete">
-<div><h2 id="demos-titre">{e(titre_demos)}</h2><p class="demos-intro">Faites défiler chaque site comme le ferait un visiteur de votre futur client. Site de démonstration, entreprise fictive.</p></div>
+<div><h2 id="demos-titre">{e(titre_demos)}</h2><p class="demos-intro">{e(noms_txt)} {fictives} comme ceux que je livre : ouvrez-les et parcourez-les comme le ferait un de vos clients.</p></div>
 <div class="demos-boutons"><button type="button" class="bouton" data-demos-defiler="-1" aria-controls="demos-piste">Précédent</button><button type="button" class="bouton" data-demos-defiler="1" aria-controls="demos-piste">Suivant</button></div>
 </div>
 <div class="contenu contenu-piste">
