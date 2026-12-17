@@ -71,3 +71,15 @@ Les 8 acceptées. SIRET, adresse, téléphone et conditions des CGV remplis le 1
 - Visuel du haut : vraies captures de plomberie.abdelben.fr (`images/hero-duval-*.webp`), à refaire si la démo change.
 - Section « Vos questions » : fonction `questions()` dans `build.py`, réponses tirées de SITE quand c'est un chiffre.
 - Aucune carte « Prochaine démo » : flèches sur ordinateur à partir de 4 démos, sinon les cartes se partagent la largeur.
+
+## Refonte « Éditorial chaleureux » (maquette A), 17/12/2026
+
+Remplace la section précédente pour le design. Choix validés par Abdel :
+- Polices : Newsreader (titres, 500) + Public Sans (texte), hébergées dans `public/polices/` (licence SIL OFL 1.1). Archivo et Source Serif 4 retirées.
+- Palette dans `:root` de `style.css` : ivoire #F6F2EA, papier #FFFDFA, encre #211F1C, brun #625950, terracotta #A64025 réservé aux actions et à quelques détails (filet du surtitre, numéros d'étapes, puces).
+- Échelle : H1 38 / 46 / 54 / 58 px (téléphone, tablette, ordinateur, grand écran), H2 30 / 34 / 38 / 40 px.
+- Boutons à angles légers (4 px), pas de pilule ; bouton principal plein terracotta, secondaire avec bordure encre.
+- En-tête : logo, 4 liens (Réalisations, Tarifs, Méthode, Questions) et bouton devis ; sous 1024 px, bouton « Menu » + barre d'action fixe en bas (Appeler / Devis gratuit).
+- Titre : « Votre savoir-faire mérite un site à sa hauteur. » (choisi par Abdel). Pas de photo dans « Un seul interlocuteur » (choix d'Abdel).
+- Réalisations : un bloc par démo (image, secteur, nom, présentation, points vérifiés dans les dépôts des démos, mention « entreprise fictive »). Les démos gardent leurs propres couleurs.
+- Tarifs en registre (lignes séparées par des filets), sans badge « recommandée ».

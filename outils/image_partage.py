@@ -18,16 +18,16 @@ def police(nom):
 
 
 HTML = f"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><style>
-@font-face{{font-family:A;src:url(data:font/woff2;base64,{police('archivo-latin.woff2')}) format('woff2');font-weight:500 700}}
-@font-face{{font-family:S;src:url(data:font/woff2;base64,{police('source-serif-4-latin.woff2')}) format('woff2');font-weight:400 600}}
-body{{margin:0;width:1200px;height:630px;background:#F6F1E7;color:#2B2622;font-family:S,serif}}
-.cadre{{box-sizing:border-box;height:630px;padding:72px 80px;display:flex;flex-direction:column;border-bottom:16px solid #A4442A}}
+@font-face{{font-family:A;src:url(data:font/woff2;base64,{police('newsreader-latin.woff2')}) format('woff2');font-weight:400 600}}
+@font-face{{font-family:S;src:url(data:font/woff2;base64,{police('public-sans-latin.woff2')}) format('woff2');font-weight:400 700}}
+body{{margin:0;width:1200px;height:630px;background:#F6F2EA;color:#211F1C;font-family:S,sans-serif}}
+.cadre{{box-sizing:border-box;height:630px;padding:72px 80px;display:flex;flex-direction:column;border-bottom:16px solid #A64025}}
 .logo{{display:block;height:64px;width:auto;align-self:flex-start}}
-h1{{font:700 64px/1.1 A,sans-serif;letter-spacing:-0.02em;margin:56px 0 0;max-width:960px}}
-p{{font-size:28px;color:#5E544A;margin:auto 0 0}}
+h1{{font:500 72px/1.06 A,serif;letter-spacing:-0.018em;margin:56px 0 0;max-width:960px}}
+p{{font-size:26px;color:#625950;margin:auto 0 0}}
 </style></head><body><div class="cadre"><img class="logo" alt="" src="data:image/svg+xml;base64,{base64.b64encode((PUBLIC / "images" / "logo-abdel-ben.svg").read_bytes()).decode()}">
-<h1>Votre site d'artisan livré en une semaine ouvrée, pour 990&nbsp;€</h1>
-<p>Sites vitrines pour artisans et indépendants, partout en France · abdelben.fr</p></div></body></html>"""
+<h1>Votre savoir-faire mérite un site à sa hauteur.</h1>
+<p>Sites vitrines pour artisans et indépendants · abdelben.fr</p></div></body></html>"""
 
 
 async def main():

@@ -3,7 +3,7 @@
       Entre SITE-DEBUT et SITE-FIN : JSON strict (guillemets doubles, pas de virgule finale),
       car outils/build.py le relit pour générer les pages.
       Chaîne vide "" = information à compléter (affichée « [À COMPLÉTER] »).
-   2. Le reste : fenêtre de démo, défilement des démos, formulaire de devis. */
+   2. Le reste : menu, fenêtre de démo, formulaire de devis. */
 
 /* SITE-DEBUT */
 const SITE = {
@@ -90,6 +90,7 @@ const SITE = {
       "ville": "Metz",
       "metier": "Plombier chauffagiste",
       "description": "Un site de dépannage : bouton d'appel en haut de page, tarifs affichés avant intervention, communes desservies.",
+      "points": ["Bouton d'appel en haut de chaque page", "Tarifs affichés avant intervention", "Une page par commune desservie (8 communes)", "28 pages, dont 3 articles de conseils"],
       "adresse": "https://plomberie.abdelben.fr/",
       "integrable": true,
       "capture": "/images/demo-duval-carte.webp",
@@ -102,6 +103,7 @@ const SITE = {
       "ville": "Lyon",
       "metier": "Rénovation intérieure",
       "description": "Un site de rénovation : chantiers en photos, déroulé d'un chantier, demande de devis en 3 étapes avec photos.",
+      "points": ["Chantiers présentés en photos", "Déroulé d'un chantier, étape par étape", "Demande de devis en 3 étapes, avec envoi de photos", "19 pages, dont 6 pages de services"],
       "adresse": "https://renovation.abdelben.fr/",
       "integrable": true,
       "capture": "/images/demo-garnier-carte.webp",
@@ -126,31 +128,21 @@ const SITE = {
   const $ = (sel, racine) => (racine || document).querySelector(sel);
   const $$ = (sel, racine) => Array.from((racine || document).querySelectorAll(sel));
 
-  /* ---------- Défilement des cartes de démo (Précédent / Suivant) ---------- */
-  const piste = $("#demos-piste");
-  if (piste) {
-    const cartes = $$(".carte-demo", piste);
-    const compteur = $("#demos-compteur");
-    const nbDemos = SITE.demos.length;
-    const pas = () => {
-      const c = cartes[0];
-      return c ? c.getBoundingClientRect().width + parseFloat(getComputedStyle(piste).columnGap || 0) : 300;
+  /* ---------- Menu sur téléphone et tablette ---------- */
+  const entete = $(".entete");
+  const boutonMenu = $(".menu-bouton");
+  if (entete && boutonMenu) {
+    boutonMenu.hidden = false;
+    const ouvrirMenu = (oui) => {
+      entete.classList.toggle("menu-ouvert", oui);
+      boutonMenu.setAttribute("aria-expanded", String(oui));
     };
-    const indexVisible = () => Math.round(piste.scrollLeft / pas());
-    const majCompteur = () => {
-      if (!compteur) return;
-      const i = Math.min(indexVisible(), nbDemos - 1);
-      compteur.textContent = "Démo " + (i + 1) + " sur " + nbDemos;
-    };
-    $$("[data-demos-defiler]").forEach((b) => {
-      b.addEventListener("click", () => {
-        const sens = Number(b.dataset.demosDefiler);
-        piste.scrollBy({ left: sens * pas(), behavior: reduit() ? "auto" : "smooth" });
-      });
+    boutonMenu.addEventListener("click", () => ouvrirMenu(!entete.classList.contains("menu-ouvert")));
+    $$(".nav-lien", entete).forEach((l) => l.addEventListener("click", () => ouvrirMenu(false)));
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && entete.classList.contains("menu-ouvert")) { ouvrirMenu(false); boutonMenu.focus(); }
     });
-    piste.addEventListener("scroll", majCompteur, { passive: true });
-    // Au chargement, la première démo est forcément visible : pas de mesure (évite un recalcul de la page).
-    if (compteur) compteur.textContent = "Démo 1 sur " + nbDemos;
+    document.addEventListener("click", (ev) => { if (!entete.contains(ev.target)) ouvrirMenu(false); });
   }
 
   /* ---------- Fenêtre de démo ---------- */
