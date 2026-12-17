@@ -431,7 +431,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 .devis-envoye p + p { margin-top: 8px; font-size: 15px; }
 .devis-envoye .bouton { margin-top: 18px; }
 .estimation { margin-top: 16px; padding: 20px; }
-.estimation-texte { font: 600 22px/1.3 var(--police-titre); }
+.estimation-texte { font: 600 20px/1.35 var(--police-titre); font-variant-numeric: tabular-nums; }
 .estimation .petit { margin-top: 6px; }
 .parler { margin-top: 28px; }
 .parler-titre { font-weight: 600; font-size: 17px; }

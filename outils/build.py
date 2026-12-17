@@ -126,7 +126,7 @@ def pied(legal=False):
 """
     return f"""<footer class="pied">
 <div class="contenu">
-<p class="petit pied-identite"><span>{e(S["nomLegal"])}, {e(S["statut"])}.</span> <span>SIRET : {v(L["siret"])}.</span> <span>Adresse : {v(L["adresse"])}.</span> <span>Téléphone : {v(C["telephone"])}.</span>{mediateur_pied()}</p>
+<p class="petit pied-identite"><span>{e(S["nomLegal"])}, {e(S["statut"])}.</span> <span>SIRET : {v(L["siret"])}.</span> <span>Adresse : {v(L["adresse"])}.</span> <span>Téléphone : {v(C["telephone"])}.</span> <span>Email : <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</span>{mediateur_pied()}</p>
 <nav class="pied-liens" aria-label="Pages légales">{LIENS_LEGAUX}</nav>
 </div>
 </footer>
@@ -314,8 +314,8 @@ def formulaire():
     contacts = f'{lien_tel()}, {e(C["disponibiliteCourte"])}<br><a href="mailto:{e(C["email"])}">{e(C["email"])}</a>'
     return f"""<section id="devis" class="section devis" aria-labelledby="devis-titre">
 <div class="contenu">
-<h2 id="devis-titre">Demander un devis</h2>
-<p class="intro">Trois questions rapides. Je vous réponds sous {e(C["delaiReponse"])}.</p>
+<h2 id="devis-titre">Votre devis gratuit en 3 questions</h2>
+<p class="intro">Je vous réponds sous {e(C["delaiReponse"])}, par téléphone ou par email.</p>
 <div class="devis-grille">
 <div class="devis-gauche">
 <noscript><div class="alerte"><p class="alerte-titre">Le formulaire a besoin de JavaScript.</p><p>Écrivez-moi à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a> ou appelez-moi : {lien_tel()}.</p></div></noscript>
