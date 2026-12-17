@@ -1,0 +1,30 @@
+# Programme Cloudflare qui reçoit le formulaire de devis (voir src/index.js).
+# Déploiement : voir worker-devis/LISEZ-MOI.md
+name = "abdelben-devis"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+# Ne répond que sur cette adresse du site (le reste du site reste servi par Cloudflare Pages).
+routes = [
+  { pattern = "abdelben.fr/api/devis", zone_name = "abdelben.fr" }
+]
+
+# Envoi d'email par Cloudflare (Email Service).
+[[send_email]]
+name = "EMAIL"
+
+# Limite : 5 envois par minute et par adresse IP.
+[[ratelimits]]
+name = "LIMITE"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 5
+  period = 60
+
+[vars]
+EXPEDITEUR = "formulaire@abdelben.fr"
+
+# DESTINATION (votre adresse personnelle vérifiée) n'est PAS ici :
+# c'est un secret, enregistré avec : npx wrangler secret put DESTINATION
