@@ -280,7 +280,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .comparatif-libelles .comparatif-cellule { font: 400 14px/1.3 var(--police-texte); color: var(--brun); }
 
 .precisions { margin-top: 32px; }
-.precisions .ligne { flex-direction: column; gap: 2px; }
+.precisions .ligne { flex-direction: column; justify-content: flex-start; gap: 2px; }
 .precisions dt { font-weight: 600; }
 .precisions .ligne-fin { border-bottom: 1px solid var(--filet); }
 

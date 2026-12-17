@@ -51,7 +51,7 @@ const SITE = {
       "pagesIncluses": 5,
       "retours": 2,
       "delai": "une semaine ouvrée",
-      "delaiDetail": "Délai compté après validation de la maquette et réception de tous les textes et photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.",
+      "delaiDetail": "Délai compté après validation de la maquette et réception de vos photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.",
       "domaine": "Le nom de domaine reste à la charge du client, à son nom."
     },
     "formules": [

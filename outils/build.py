@@ -197,12 +197,13 @@ def offre():
         rec_classe = " recommandee" if x["recommandee"] else ""
         rec_mobile = '<p class="recommandee-mention">Recommandée</p>' if x["recommandee"] else ""
         rec_ordi = ' <span class="recommandee-mention">Recommandée</span>' if x["recommandee"] else ""
-        comparatif_cols.append(f"""<div class="comparatif-col{rec_classe}"><div class="comparatif-tete"><p class="comparatif-nom">{e(x["nom"])}</p><p class="comparatif-prix">{euros(x["prixMois"])}</p><p class="petit">par mois</p>{rec_mobile}</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">{x["modifications"]}</div><div class="comparatif-cellule">{e(x["depannageCourt"])}</div></div>""")
+        comparatif_cols.append(f"""<div class="comparatif-col{rec_classe}"><div class="comparatif-tete"><p class="comparatif-nom">{e(x["nom"])}</p><p class="comparatif-prix">{euros(x["prixMois"])}</p><p class="petit">par mois</p>{rec_mobile}</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">{x["modifications"]}</div><div class="comparatif-cellule">{e(x["depannageCourt"])}</div></div>""")
         cartes.append(f"""<div class="carte formule{rec_classe}">
 <h4>{e(x["nom"])}{rec_ordi}</h4>
 <p class="formule-prix">{euros(x["prixMois"])} <span>par mois</span></p>
 <div class="formule-lignes">
 <div class="ligne"><span>Hébergement du site</span><b>Inclus</b></div>
+<div class="ligne"><span>Cadenas HTTPS</span><b>Inclus</b></div>
 <div class="ligne"><span>Modifications par mois</span><b>{x["modifications"]}</b></div>
 <div class="ligne"><span>Dépannage sous {e(O["delaiDepannage"])}</span><b>{e(x["depannage"])}</b></div>
 </div>
@@ -212,8 +213,8 @@ def offre():
     pp = O["pageEnPlus"]
     return f"""<section id="offre" class="section" aria-labelledby="offre-titre">
 <div class="contenu">
-<h2 id="offre-titre">Mon offre</h2>
-<p class="intro">Réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
+<h2 id="offre-titre">{euros(cr["prix"])} une fois, puis {" ou ".join(euros(x["prixMois"]).replace(" €", "") for x in f[:-1])} ou {euros(f[-1]["prixMois"])} par mois</h2>
+<p class="intro">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
 
 <div class="carte creation">
 <div class="creation-tete">
@@ -222,6 +223,7 @@ def offre():
 </div>
 <div class="creation-lignes">
 <div class="ligne"><span>Pages</span><b>Jusqu'à {cr["pagesIncluses"]} pages</b></div>
+<div class="ligne"><span>Textes du site</span><b>Rédigés par moi</b></div>
 <div class="ligne"><span>Retours sur la maquette</span><b>{cr["retours"]} retours</b></div>
 <div class="ligne"><span>Livraison</span><b>Livré sous {e(cr["delai"])}</b></div>
 <p class="petit">{e(cr["delaiDetail"])}</p>
@@ -231,7 +233,7 @@ def offre():
 
 <h3 class="formules-titre">Puis, chaque mois, une formule</h3>
 <div class="comparatif">
-<div class="comparatif-libelles" aria-hidden="true"><div class="comparatif-tete"></div><div class="comparatif-cellule">Hébergement du site</div><div class="comparatif-cellule">Modifications par mois</div><div class="comparatif-cellule">Dépannage sous {e(O["delaiDepannage"])}</div></div>
+<div class="comparatif-libelles" aria-hidden="true"><div class="comparatif-tete"></div><div class="comparatif-cellule">Hébergement du site</div><div class="comparatif-cellule">Cadenas HTTPS</div><div class="comparatif-cellule">Modifications par mois</div><div class="comparatif-cellule">Dépannage sous {e(O["delaiDepannage"])}</div></div>
 {"".join(comparatif_cols)}
 </div>
 <div class="formules-cartes">
@@ -251,7 +253,7 @@ def offre():
 ETAPES = [
     ("Échange et fiche client", "On échange par téléphone ou par email. Je note votre activité, vos services et ce que vous voulez montrer dans une fiche client."),
     ("Maquette et {retours} retours", "Je vous montre la maquette de votre site. Vous pouvez demander {retours} retours avant de la valider."),
-    ("Livré sous {delai}", "Une fois la maquette validée et tous vos textes et photos reçus, votre site est livré et mis en ligne sous {delai}."),
+    ("Livré sous {delai}", "Une fois la maquette validée et vos photos reçues, votre site est livré et mis en ligne sous {delai}."),
     ("Suivi mensuel", "Hébergement et modifications chaque mois, selon la formule choisie. Sans durée minimale."),
 ]
 

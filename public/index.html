@@ -305,7 +305,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .comparatif-libelles .comparatif-cellule { font: 400 14px/1.3 var(--police-texte); color: var(--brun); }
 
 .precisions { margin-top: 32px; }
-.precisions .ligne { flex-direction: column; gap: 2px; }
+.precisions .ligne { flex-direction: column; justify-content: flex-start; gap: 2px; }
 .precisions dt { font-weight: 600; }
 .precisions .ligne-fin { border-bottom: 1px solid var(--filet); }
 
@@ -579,7 +579,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
   .bouton:active { transform: none; }
 }</style>
-<script src="/site.js" integrity="sha384-M8AKB1jSBymhMx7AiBn5FPSIL11lhcB9eQuvWuwCnU3AZGxFyHe5UMamv9Rq2jRg" defer></script>
+<script src="/site.js" integrity="sha384-otv9oHgGoaXrVGcoUZy4/PRQObklodroZ84cVMTv8YRqEDyIC+BSMMV/DXtbaj9X" defer></script>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
@@ -641,8 +641,8 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 
 <section id="offre" class="section" aria-labelledby="offre-titre">
 <div class="contenu">
-<h2 id="offre-titre">Mon offre</h2>
-<p class="intro">Réservée aux professionnels. Prix nets : TVA non applicable, art. 293 B du CGI.</p>
+<h2 id="offre-titre">990 € une fois, puis 30 ou 50 € par mois</h2>
+<p class="intro">Offre réservée aux professionnels. Prix nets : TVA non applicable, art. 293 B du CGI.</p>
 
 <div class="carte creation">
 <div class="creation-tete">
@@ -651,17 +651,18 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 </div>
 <div class="creation-lignes">
 <div class="ligne"><span>Pages</span><b>Jusqu'à 5 pages</b></div>
+<div class="ligne"><span>Textes du site</span><b>Rédigés par moi</b></div>
 <div class="ligne"><span>Retours sur la maquette</span><b>2 retours</b></div>
 <div class="ligne"><span>Livraison</span><b>Livré sous une semaine ouvrée</b></div>
-<p class="petit">Délai compté après validation de la maquette et réception de tous les textes et photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.</p>
+<p class="petit">Délai compté après validation de la maquette et réception de vos photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.</p>
 <p class="petit">Le nom de domaine reste à la charge du client, à son nom.</p>
 </div>
 </div>
 
 <h3 class="formules-titre">Puis, chaque mois, une formule</h3>
 <div class="comparatif">
-<div class="comparatif-libelles" aria-hidden="true"><div class="comparatif-tete"></div><div class="comparatif-cellule">Hébergement du site</div><div class="comparatif-cellule">Modifications par mois</div><div class="comparatif-cellule">Dépannage sous 48 h ouvrées</div></div>
-<div class="comparatif-col"><div class="comparatif-tete"><p class="comparatif-nom">Hébergement</p><p class="comparatif-prix">30 €</p><p class="petit">par mois</p></div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">1</div><div class="comparatif-cellule">Sans dépannage</div></div><div class="comparatif-col recommandee"><div class="comparatif-tete"><p class="comparatif-nom">Hébergement + maintenance</p><p class="comparatif-prix">50 €</p><p class="petit">par mois</p><p class="recommandee-mention">Recommandée</p></div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">3</div><div class="comparatif-cellule">Oui, si le site ne fonctionne plus</div></div>
+<div class="comparatif-libelles" aria-hidden="true"><div class="comparatif-tete"></div><div class="comparatif-cellule">Hébergement du site</div><div class="comparatif-cellule">Cadenas HTTPS</div><div class="comparatif-cellule">Modifications par mois</div><div class="comparatif-cellule">Dépannage sous 48 h ouvrées</div></div>
+<div class="comparatif-col"><div class="comparatif-tete"><p class="comparatif-nom">Hébergement</p><p class="comparatif-prix">30 €</p><p class="petit">par mois</p></div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">1</div><div class="comparatif-cellule">Sans dépannage</div></div><div class="comparatif-col recommandee"><div class="comparatif-tete"><p class="comparatif-nom">Hébergement + maintenance</p><p class="comparatif-prix">50 €</p><p class="petit">par mois</p><p class="recommandee-mention">Recommandée</p></div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">Inclus</div><div class="comparatif-cellule">3</div><div class="comparatif-cellule">Oui, si le site ne fonctionne plus</div></div>
 </div>
 <div class="formules-cartes">
 <div class="carte formule">
@@ -669,6 +670,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <p class="formule-prix">30 € <span>par mois</span></p>
 <div class="formule-lignes">
 <div class="ligne"><span>Hébergement du site</span><b>Inclus</b></div>
+<div class="ligne"><span>Cadenas HTTPS</span><b>Inclus</b></div>
 <div class="ligne"><span>Modifications par mois</span><b>1</b></div>
 <div class="ligne"><span>Dépannage sous 48 h ouvrées</span><b>Sans dépannage</b></div>
 </div>
@@ -678,6 +680,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <p class="formule-prix">50 € <span>par mois</span></p>
 <div class="formule-lignes">
 <div class="ligne"><span>Hébergement du site</span><b>Inclus</b></div>
+<div class="ligne"><span>Cadenas HTTPS</span><b>Inclus</b></div>
 <div class="ligne"><span>Modifications par mois</span><b>3</b></div>
 <div class="ligne"><span>Dépannage sous 48 h ouvrées</span><b>Si le site ne fonctionne plus</b></div>
 </div>
@@ -699,7 +702,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <ol class="etapes-liste">
 <li><span class="etape-num" aria-hidden="true">1</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape 1 : </span>Échange et fiche client</h3><p>On échange par téléphone ou par email. Je note votre activité, vos services et ce que vous voulez montrer dans une fiche client.</p></div></li>
 <li><span class="etape-num" aria-hidden="true">2</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape 2 : </span>Maquette et 2 retours</h3><p>Je vous montre la maquette de votre site. Vous pouvez demander 2 retours avant de la valider.</p></div></li>
-<li><span class="etape-num" aria-hidden="true">3</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape 3 : </span>Livré sous une semaine ouvrée</h3><p>Une fois la maquette validée et tous vos textes et photos reçus, votre site est livré et mis en ligne sous une semaine ouvrée.</p></div></li>
+<li><span class="etape-num" aria-hidden="true">3</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape 3 : </span>Livré sous une semaine ouvrée</h3><p>Une fois la maquette validée et vos photos reçues, votre site est livré et mis en ligne sous une semaine ouvrée.</p></div></li>
 <li><span class="etape-num" aria-hidden="true">4</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape 4 : </span>Suivi mensuel</h3><p>Hébergement et modifications chaque mois, selon la formule choisie. Sans durée minimale.</p></div></li>
 </ol>
 </div>
