@@ -250,6 +250,31 @@ def offre():
 </section>"""
 
 
+def questions():
+    cr = O["creation"]
+    q = [
+        ("Je n'ai pas de photos de mes chantiers.",
+         "Les photos de votre téléphone suffisent : je les recadre et je les allège. En attendant, je peux mettre des images libres de droits, jamais présentées comme vos chantiers."),
+        ("Je n'ai pas le temps de m'en occuper.",
+         f"Il vous faut un échange au départ, puis la relecture de la maquette. J'écris les textes ; vous avez droit à {cr['retours']} retours avant de valider."),
+        ("Le site m'appartient-il ?",
+         "Oui, dès que la création est payée en entier. Le nom de domaine est à votre nom dès le départ."),
+        ("Que se passe-t-il si j'arrête l'abonnement ?",
+         "Il n'y a pas de durée minimale : vous me prévenez par email un mois avant. Je vous remets les fichiers de votre site pour que vous puissiez le faire héberger ailleurs."),
+        ("Le devis est-il payant ?",
+         "Non. Le devis est gratuit et sans engagement."),
+    ]
+    items = "\n".join(f'<details class="question"><summary>{e(t)}</summary><p>{e(r)}</p></details>' for t, r in q)
+    return f"""<section class="section section-papier faq" aria-labelledby="faq-titre">
+<div class="contenu">
+<h2 id="faq-titre">Vos questions</h2>
+<div class="faq-liste">
+{items}
+</div>
+</div>
+</section>"""
+
+
 ETAPES = [
     ("On échange", "Par téléphone ou par email, vous me parlez de votre métier, de vos services et de votre zone. Je note tout dans une fiche."),
     ("Maquette et {retours} retours", "J'écris les textes et je vous montre la maquette. Vous pouvez demander {retours} retours avant de la valider."),
@@ -473,6 +498,8 @@ def page_accueil():
 </div>
 </section>
 
+{questions()}
+
 {formulaire()}
 </main>
 {pied()}
@@ -561,7 +588,7 @@ def page_cgv():
 <h2>1. Prestataire et clients</h2>
 <p>{e(S["nomLegal"])}, {e(S["statut"])}, SIRET {v(L["siret"])}, {v(L["adresse"])}, <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>. Ces conditions s'appliquent à la création de sites vitrines et aux formules mensuelles d'hébergement. L'offre est réservée aux professionnels : elle ne s'adresse pas aux consommateurs.</p>
 <h2>2. Devis et commande</h2>
-<p>Chaque demande donne lieu à un devis détaillé envoyé par email. La commande est ferme à l'acceptation écrite du devis. Durée de validité du devis : {v(G["validiteDevis"])}.</p>
+<p>Chaque demande donne lieu à un devis détaillé, gratuit et sans engagement, envoyé par email. La commande est ferme à l'acceptation écrite du devis. Durée de validité du devis : {v(G["validiteDevis"])}.</p>
 <h2>3. Prix</h2>
 <p>Prix nets : {e(O["tva"])}.</p>
 <ul>
@@ -571,9 +598,10 @@ def page_cgv():
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>
 </ul>
 <h2>4. Création du site</h2>
+<p>Le prestataire rédige les textes du site à partir des informations données par le client, qui les relit et les valide avec la maquette. Le client fournit ses photos et reste responsable de l'exactitude des informations qu'il donne (prix, coordonnées, qualifications).</p>
 <p>Livraison et mise en ligne sous {e(cr["delai"])}. {e(cr["delaiDetail"])} {e(cr["domaine"])}</p>
 <h2>5. Formules mensuelles</h2>
-<p>Une modification correspond à une image remplacée, ou à un texte de {m["caracteresMax"]} caractères maximum, ou à un prix. Elle est traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. {e(O["duree"])} La résiliation se fait par email à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>.</p>
+<p>Une modification correspond à une image remplacée, ou à un texte de {m["caracteresMax"]} caractères maximum, ou à un prix. Elle est traitée sous {e(m["delai"])}. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. {e(O["duree"])} La résiliation se fait par email à <a href="mailto:{e(C["email"])}">{e(C["email"])}</a>. À la fin de la formule, le prestataire remet au client les fichiers de son site (pages, textes et images) pour qu'il puisse le faire héberger ailleurs.</p>
 <h2>6. Paiement</h2>
 <ul>
 <li>Création du site : {v(G["paiementCreation"])}.</li>

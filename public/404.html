@@ -365,6 +365,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .qui-suite { margin-top: 18px; font-size: 18px; }
 }
 
+/* ---------- Questions fréquentes ---------- */
+.faq-liste { margin-top: 20px; border-bottom: 1px solid var(--filet); }
+.question { border-top: 1px solid var(--filet); }
+.question summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  min-height: var(--cible); padding: 14px 0; cursor: pointer; list-style: none;
+  font: 600 18px/1.35 var(--police-titre);
+}
+.question summary::-webkit-details-marker { display: none; }
+.question summary::after { content: "+"; flex: 0 0 auto; font: 400 26px/1 var(--police-titre); color: var(--accent); }
+.question[open] summary::after { content: "−"; }
+.question summary:hover { color: var(--accent-fonce); }
+.question p { padding: 0 0 18px; max-width: 62ch; color: var(--brun); }
+@media (min-width: 64rem) {
+  .faq .contenu { display: flex; gap: 64px; }
+  .faq h2 { flex: 0 0 320px; }
+  .faq-liste { flex: 1; max-width: 660px; margin-top: 0; }
+  .question summary { font-size: 19px; }
+}
+
 /* ---------- Devis ---------- */
 .devis { background: var(--sable-clair); border-top: 1px solid var(--filet); padding-bottom: calc(var(--section) + 8px); }
 .devis-grille { margin-top: 20px; }

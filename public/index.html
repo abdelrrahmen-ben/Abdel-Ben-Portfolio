@@ -364,6 +364,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .qui-suite { margin-top: 18px; font-size: 18px; }
 }
 
+/* ---------- Questions fréquentes ---------- */
+.faq-liste { margin-top: 20px; border-bottom: 1px solid var(--filet); }
+.question { border-top: 1px solid var(--filet); }
+.question summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  min-height: var(--cible); padding: 14px 0; cursor: pointer; list-style: none;
+  font: 600 18px/1.35 var(--police-titre);
+}
+.question summary::-webkit-details-marker { display: none; }
+.question summary::after { content: "+"; flex: 0 0 auto; font: 400 26px/1 var(--police-titre); color: var(--accent); }
+.question[open] summary::after { content: "−"; }
+.question summary:hover { color: var(--accent-fonce); }
+.question p { padding: 0 0 18px; max-width: 62ch; color: var(--brun); }
+@media (min-width: 64rem) {
+  .faq .contenu { display: flex; gap: 64px; }
+  .faq h2 { flex: 0 0 320px; }
+  .faq-liste { flex: 1; max-width: 660px; margin-top: 0; }
+  .question summary { font-size: 19px; }
+}
+
 /* ---------- Devis ---------- */
 .devis { background: var(--sable-clair); border-top: 1px solid var(--filet); padding-bottom: calc(var(--section) + 8px); }
 .devis-grille { margin-top: 20px; }
@@ -714,6 +734,19 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <div class="qui-texte">
 <p class="qui-accroche">Je m'appelle Abd-Elrahmen Ben Ammar, on m'appelle Abdel. Je crée des sites vitrines pour les artisans et les indépendants, partout en France, à distance.</p>
 <p class="qui-suite">Je fais chaque site moi-même, du premier appel à la mise en ligne. Quand vous appelez, c'est moi qui réponds ou qui vous rappelle, et c'est encore moi qui fais vos modifications chaque mois.</p>
+</div>
+</div>
+</section>
+
+<section class="section section-papier faq" aria-labelledby="faq-titre">
+<div class="contenu">
+<h2 id="faq-titre">Vos questions</h2>
+<div class="faq-liste">
+<details class="question"><summary>Je n&#x27;ai pas de photos de mes chantiers.</summary><p>Les photos de votre téléphone suffisent : je les recadre et je les allège. En attendant, je peux mettre des images libres de droits, jamais présentées comme vos chantiers.</p></details>
+<details class="question"><summary>Je n&#x27;ai pas le temps de m&#x27;en occuper.</summary><p>Il vous faut un échange au départ, puis la relecture de la maquette. J&#x27;écris les textes ; vous avez droit à 2 retours avant de valider.</p></details>
+<details class="question"><summary>Le site m&#x27;appartient-il ?</summary><p>Oui, dès que la création est payée en entier. Le nom de domaine est à votre nom dès le départ.</p></details>
+<details class="question"><summary>Que se passe-t-il si j&#x27;arrête l&#x27;abonnement ?</summary><p>Il n&#x27;y a pas de durée minimale : vous me prévenez par email un mois avant. Je vous remets les fichiers de votre site pour que vous puissiez le faire héberger ailleurs.</p></details>
+<details class="question"><summary>Le devis est-il payant ?</summary><p>Non. Le devis est gratuit et sans engagement.</p></details>
 </div>
 </div>
 </section>

@@ -364,6 +364,26 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
   .qui-suite { margin-top: 18px; font-size: 18px; }
 }
 
+/* ---------- Questions fréquentes ---------- */
+.faq-liste { margin-top: 20px; border-bottom: 1px solid var(--filet); }
+.question { border-top: 1px solid var(--filet); }
+.question summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px;
+  min-height: var(--cible); padding: 14px 0; cursor: pointer; list-style: none;
+  font: 600 18px/1.35 var(--police-titre);
+}
+.question summary::-webkit-details-marker { display: none; }
+.question summary::after { content: "+"; flex: 0 0 auto; font: 400 26px/1 var(--police-titre); color: var(--accent); }
+.question[open] summary::after { content: "−"; }
+.question summary:hover { color: var(--accent-fonce); }
+.question p { padding: 0 0 18px; max-width: 62ch; color: var(--brun); }
+@media (min-width: 64rem) {
+  .faq .contenu { display: flex; gap: 64px; }
+  .faq h2 { flex: 0 0 320px; }
+  .faq-liste { flex: 1; max-width: 660px; margin-top: 0; }
+  .question summary { font-size: 19px; }
+}
+
 /* ---------- Devis ---------- */
 .devis { background: var(--sable-clair); border-top: 1px solid var(--filet); padding-bottom: calc(var(--section) + 8px); }
 .devis-grille { margin-top: 20px; }
@@ -589,7 +609,7 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <h2>1. Prestataire et clients</h2>
 <p>Abd-Elrahmen Ben Ammar, entrepreneur individuel, SIRET 988 575 288 00010, 4, rue Anne Frank, 91700 Sainte-Geneviève-des-Bois, <a href="mailto:contact@abdelben.fr">contact@abdelben.fr</a>. Ces conditions s'appliquent à la création de sites vitrines et aux formules mensuelles d'hébergement. L'offre est réservée aux professionnels : elle ne s'adresse pas aux consommateurs.</p>
 <h2>2. Devis et commande</h2>
-<p>Chaque demande donne lieu à un devis détaillé envoyé par email. La commande est ferme à l'acceptation écrite du devis. Durée de validité du devis : 15 jours.</p>
+<p>Chaque demande donne lieu à un devis détaillé, gratuit et sans engagement, envoyé par email. La commande est ferme à l'acceptation écrite du devis. Durée de validité du devis : 15 jours.</p>
 <h2>3. Prix</h2>
 <p>Prix nets : TVA non applicable, art. 293 B du CGI.</p>
 <ul>
@@ -599,9 +619,10 @@ fieldset { border: 0; padding: 0; margin: 20px 0 0; min-width: 0; }
 <li><b>Page en plus</b> : 50 € une fois, puis 5 € par mois tant que la page existe.</li>
 </ul>
 <h2>4. Création du site</h2>
+<p>Le prestataire rédige les textes du site à partir des informations données par le client, qui les relit et les valide avec la maquette. Le client fournit ses photos et reste responsable de l'exactitude des informations qu'il donne (prix, coordonnées, qualifications).</p>
 <p>Livraison et mise en ligne sous une semaine ouvrée. Délai compté après validation de la maquette et réception de vos photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h. Le nom de domaine reste à la charge du client, à son nom.</p>
 <h2>5. Formules mensuelles</h2>
-<p>Une modification correspond à une image remplacée, ou à un texte de 500 caractères maximum, ou à un prix. Elle est traitée sous 48 h ouvrées. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. Sans durée minimale, préavis d&#x27;un mois. La résiliation se fait par email à <a href="mailto:contact@abdelben.fr">contact@abdelben.fr</a>.</p>
+<p>Une modification correspond à une image remplacée, ou à un texte de 500 caractères maximum, ou à un prix. Elle est traitée sous 48 h ouvrées. Les modifications non utilisées ne se cumulent pas d'un mois sur l'autre. Sans durée minimale, préavis d&#x27;un mois. La résiliation se fait par email à <a href="mailto:contact@abdelben.fr">contact@abdelben.fr</a>. À la fin de la formule, le prestataire remet au client les fichiers de son site (pages, textes et images) pour qu'il puisse le faire héberger ailleurs.</p>
 <h2>6. Paiement</h2>
 <ul>
 <li>Création du site : 50 % à l&#x27;acceptation du devis, 50 % à la mise en ligne.</li>
