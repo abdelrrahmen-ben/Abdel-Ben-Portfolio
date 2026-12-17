@@ -21,7 +21,7 @@ PUBLIC = RACINE / "public"
 COULEUR_THEME = "#F6F2EA"     # même valeur que --creme dans style.css
 A_COMPLETER = '<span class="a-completer">[À COMPLÉTER]</span>'
 IMAGE_PARTAGE = "/images/partage.jpg"   # créée par outils/image_partage.py
-NAV = [("#realisations", "Réalisations"), ("#tarifs", "Tarifs"), ("#methode", "Méthode"), ("#questions", "Questions")]
+NAV = [("/", "Accueil"), ("/realisations", "Réalisations"), ("/tarifs", "Tarifs et méthode"), ("/devis", "Contact")]
 LIENS_LEGAUX = '<a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cgv">CGV</a>'
 
 
@@ -126,14 +126,14 @@ def pied(legal=False):
 </footer>
 """
     tel = f'<li><a href="tel:{e(C["telephoneLien"])}">{e(C["telephone"])}</a></li>' if C["telephone"] and C["telephoneLien"] else f"<li><span>Téléphone {A_COMPLETER}</span></li>"
-    return f"""<footer class="pied">
+    return f"""<footer class="pied" data-cta>
 <div class="contenu pied-haut">
 <div class="pied-marque">
 <img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}" width="150" height="44" loading="lazy">
 <p>Sites vitrines pour artisans et indépendants, partout en France, à distance.</p>
-<a class="lien-fleche" href="#devis">Demander un devis gratuit</a>
+<a class="lien-fleche" href="/devis">Demander un devis gratuit</a>
 </div>
-<nav class="pied-col" aria-label="Plan du site"><p class="pied-titre">Le site</p><ul>{"".join(f'<li><a href="{h}">{n}</a></li>' for h, n in NAV)}<li><a href="#devis">Devis</a></li></ul></nav>
+<nav class="pied-col" aria-label="Plan du site"><p class="pied-titre">Le site</p><ul>{"".join(f'<li><a href="{h}">{n}</a></li>' for h, n in NAV)}</ul></nav>
 <div class="pied-col"><p class="pied-titre">Contact</p><ul>{tel}<li><a href="mailto:{e(C["email"])}">{e(C["email"])}</a></li><li><span>{e(C["disponibiliteCourte"]).capitalize()}, réponse sous {e(C["delaiReponse"])}.</span></li></ul></div>
 </div>
 <div class="pied-bas"><div class="contenu">
@@ -156,10 +156,26 @@ def mediation_texte():
     return "Médiateur : " + v(L["mediateur"])
 
 
-def entete_legale():
-    return f"""<body class="page-legale">
-<header class="entete"><div class="contenu"><a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a><a class="bouton" href="/">Retour au site</a></div></header>
+def entete(courant=None, classe=""):
+    actif = ' aria-current="page"'
+    liens = "".join(f'<a class="nav-lien" href="{h}"{actif if h == courant else ""}>{n}</a>' for h, n in NAV)
+    return f"""<body{f' class="{classe}"' if classe else ""}>
+<a class="lien-evitement" href="#contenu">Aller au contenu</a>
+<header class="entete">
+<div class="contenu">
+<a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a>
+<div class="entete-actions">
+<nav id="nav-principale" class="nav" aria-label="Menu principal">{liens}</nav>
+<a class="bouton bouton-plein entete-devis" href="/devis" data-cta>Demander un devis</a>
+<button type="button" class="menu-bouton" aria-expanded="false" aria-controls="nav-principale" hidden><span class="menu-icone" aria-hidden="true"></span>Menu</button>
+</div>
+</div>
+</header>
 """
+
+
+def entete_legale():
+    return entete(classe="page-legale")
 
 
 # ---------------------------------------------------------------- accueil
@@ -182,10 +198,10 @@ def projets():
         image = (f'<img src="{e(d["capture"])}" srcset="{e(base)}-540.webp 540w, {e(d["capture"])} 660w, {e(base)}-1100.webp 1100w" '
                  f'sizes="(min-width: 64rem) 640px, calc(100vw - 42px)" alt="Page d\'accueil du site {e(d["titre"])}" width="660" height="412" loading="lazy" decoding="async">')
         points = "".join(f"<li>{e(p)}</li>" for p in d.get("points", []))
-        morceaux.append(f"""<article class="projet">
+        morceaux.append(f"""<article class="projet revele" id="{e(d["id"])}">
 <a class="projet-image" href="{e(d["adresse"])}" data-demo-ouvrir="{i}" aria-haspopup="dialog" tabindex="-1" aria-hidden="true">{image}</a>
 <div class="projet-corps">
-<p class="projet-secteur">{e(d["metier"])} · {e(d["ville"])}</p>
+<p class="projet-secteur"><span class="etiquette">{e(d["metier"])}</span> {e(d["ville"])}</p>
 <h3>{e(d["titre"])}</h3>
 <p class="projet-texte">{e(d["description"])}</p>
 <ul class="projet-points">{points}</ul>
@@ -209,7 +225,7 @@ def offre():
     lignes = []
     for x in f:
         dep = f"dépannage sous {O['delaiDepannage']} si le site ne fonctionne plus" if x["id"] == "maintenance" else "sans dépannage"
-        lignes.append(f"""<div class="tarif">
+        lignes.append(f"""<div class="tarif revele">
 <div><h3>{e(x["nom"])}</h3><p class="tarif-detail">Hébergement du site, cadenas HTTPS, {modifs(x["modifications"])}, {e(dep)}.</p></div>
 <p class="tarif-prix"><strong>{euros(x["prixMois"])}</strong><span>par mois</span></p>
 </div>""")
@@ -222,7 +238,7 @@ def offre():
 </div>
 <div>
 <div class="registre">
-<div class="tarif">
+<div class="tarif revele">
 <div><h3>{e(cr["nom"])}</h3><p class="tarif-detail">Jusqu'à {cr["pagesIncluses"]} pages, textes rédigés par moi, {cr["retours"]} retours sur la maquette, en ligne sous {e(cr["delai"])}.</p></div>
 <p class="tarif-prix"><strong>{euros(cr["prix"])}</strong><span>une fois</span></p>
 </div>
@@ -230,7 +246,7 @@ def offre():
 {chr(10).join(lignes)}
 </div>
 <p class="petit tarif-note">{e(cr["delaiDetail"])} {e(cr["domaine"])}</p>
-<dl class="precisions">
+<dl class="precisions revele">
 <div class="ligne"><dt>Une modification</dt><dd>Remplacer une image, modifier un texte de {m["caracteresMax"]} caractères maximum ou changer un prix. Traitée sous {e(m["delai"])}, non cumulable d'un mois sur l'autre.</dd></div>
 <div class="ligne"><dt>Modifications en plus</dt><dd>{euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois. Au-delà, sur devis.</dd></div>
 <div class="ligne"><dt>Page en plus</dt><dd>{euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</dd></div>
@@ -255,7 +271,7 @@ def questions():
         ("Le devis est-il payant ?",
          "Non. Le devis est gratuit et sans engagement."),
     ]
-    items = "\n".join(f'<details class="question"><summary>{e(t)}</summary><p>{e(r)}</p></details>' for t, r in q)
+    items = "\n".join(f'<details class="question revele"><summary>{e(t)}</summary><p>{e(r)}</p></details>' for t, r in q)
     return f"""<section id="questions" class="section section-papier faq" aria-labelledby="faq-titre">
 <div class="contenu grille-section">
 <div class="tete-colonne"><p class="surtitre">Questions</p><h2 id="faq-titre">Questions fréquentes</h2><p class="intro">Une autre question ? Appelez-moi ou écrivez-moi : je réponds sous {e(C["delaiReponse"])}.</p></div>
@@ -279,7 +295,7 @@ def etapes():
     for n, (t, p) in enumerate(ETAPES, 1):
         t = t.format(retours=O["creation"]["retours"], delai=O["creation"]["delai"])
         p = p.format(retours=O["creation"]["retours"], delai=O["creation"]["delai"])
-        li.append(f'<li><span class="etape-num" aria-hidden="true">{n:02d}</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape {n} : </span>{e(t)}</h3><p>{e(p)}</p></div></li>')
+        li.append(f'<li class="revele"><span class="etape-num" aria-hidden="true">{n:02d}</span><div class="etape-corps"><h3><span class="visuellement-cache">Étape {n} : </span>{e(t)}</h3><p>{e(p)}</p></div></li>')
     return "\n".join(li)
 
 
@@ -303,7 +319,7 @@ def formulaire():
     endpoint = S["formulaire"]["endpoint"]
     action = f' action="{e(endpoint)}"' if endpoint else ""
     contacts = f'{lien_tel()}, {e(C["disponibiliteCourte"])}<br><a href="mailto:{e(C["email"])}">{e(C["email"])}</a>'
-    return f"""<section id="devis" class="section devis" aria-labelledby="devis-titre">
+    return f"""<section id="devis" class="section devis" aria-labelledby="devis-titre" data-cta>
 <div class="contenu">
 <div class="tete-section"><div><p class="surtitre">Devis gratuit</p><h2 id="devis-titre">Parlez-moi de votre projet</h2></div>
 <p class="intro">Trois questions sur votre activité et la formule qui vous convient. Je vous réponds sous {e(C["delaiReponse"])}, par téléphone ou par email. Le devis est gratuit et sans engagement.</p></div>
@@ -399,16 +415,107 @@ def barre_action():
         principal = f'<a class="bouton bouton-plein" href="tel:{e(C["telephoneLien"])}">Appeler</a>'
     else:
         principal = f'<a class="bouton bouton-plein" href="mailto:{e(C["email"])}">Écrire</a>'
-    return f'<div class="barre-action">{principal}<a class="bouton" href="#devis">Devis gratuit</a></div>'
+    return f'<div class="barre-action" id="barre-action">{principal}<a class="bouton" href="/devis">Devis gratuit</a></div>'
 
 
-def page_accueil():
+def titre_demos():
     nb = len(S["demos"])
     nombres = {2: "Deux", 3: "Trois", 4: "Quatre", 5: "Cinq", 6: "Six"}
-    titre_demos = "Un site construit de A à Z" if nb == 1 else f"{nombres.get(nb, nb)} sites construits de A à Z"
+    return "Un site construit de A à Z" if nb == 1 else f"{nombres.get(nb, nb)} sites construits de A à Z"
+
+
+def intro_demos():
+    nb = len(S["demos"])
     noms = [d["titre"] for d in S["demos"]]
     noms_txt = noms[0] if nb == 1 else ", ".join(noms[:-1]) + " et " + noms[-1]
     fictives = "est une entreprise fictive. Son site est construit" if nb == 1 else "sont des entreprises fictives. Leurs sites sont construits"
+    return f"{noms_txt} {fictives} comme ceux que je livre."
+
+
+def tel_ou_email():
+    if C["telephone"] and C["telephoneLien"]:
+        return f'<a class="bouton bouton-clair" href="tel:{e(C["telephoneLien"])}">Appeler le {e(C["telephone"])}</a>'
+    return f'<a class="bouton bouton-clair" href="mailto:{e(C["email"])}">Écrire à {e(C["email"])}</a>'
+
+
+def appel_final():
+    return f"""<section class="section appel-final" aria-labelledby="appel-titre">
+<div class="contenu">
+<div class="appel-texte revele">
+<p class="surtitre">Devis gratuit</p>
+<h2 id="appel-titre">Parlons de votre site</h2>
+<p class="intro">Le devis est gratuit et sans engagement. Je vous réponds sous {e(C["delaiReponse"])}.</p>
+</div>
+<div class="appel-actions revele" data-cta><a class="bouton bouton-plein" href="/devis">Demander mon devis gratuit</a>{tel_ou_email()}</div>
+</div>
+</section>"""
+
+
+def cartes_projets():
+    cartes = []
+    for d in S["demos"]:
+        base = d["capture"].rsplit(".", 1)[0]
+        cartes.append(f"""<a class="carte-projet revele" href="/realisations#{e(d["id"])}">
+<span class="carte-projet-image"><img src="{e(base)}-540.webp" srcset="{e(base)}-540.webp 540w, {e(d["capture"])} 660w" sizes="(min-width: 64rem) 560px, calc(100vw - 42px)" alt="" width="660" height="412" loading="lazy" decoding="async"></span>
+<span class="projet-secteur"><span class="etiquette">{e(d["metier"])}</span> {e(d["ville"])}</span>
+<span class="carte-projet-titre">{e(d["titre"])}</span>
+<span class="carte-projet-texte">{e(d["description"])}</span>
+<span class="carte-projet-lien">Voir la réalisation<span class="fleche" aria-hidden="true">→</span></span>
+</a>""")
+    return "\n".join(cartes)
+
+
+def bande_tarifs():
+    cr = O["creation"]
+    colonnes = [f"""<div class="bande-col revele"><p class="bande-nom">{e(cr["nom"])}</p><p class="bande-prix"><strong>{euros(cr["prix"])}</strong> une fois</p><p class="bande-detail">Jusqu'à {cr["pagesIncluses"]} pages, textes rédigés, en ligne sous {e(cr["delai"])}.</p></div>"""]
+    for x in O["formules"]:
+        dep = "dépannage compris" if x["id"] == "maintenance" else "sans dépannage"
+        modifs = f'{x["modifications"]} modification' + ("s" if x["modifications"] > 1 else "") + " par mois"
+        colonnes.append(f"""<div class="bande-col revele"><p class="bande-nom">{e(x["nom"])}</p><p class="bande-prix"><strong>{euros(x["prixMois"])}</strong> par mois</p><p class="bande-detail">{e(modifs)}, {dep}. Sans durée minimale.</p></div>""")
+    return f"""<section class="section bande-tarifs" aria-labelledby="bande-titre">
+<div class="contenu">
+<div class="tete-section"><div><p class="surtitre">Tarifs</p><h2 id="bande-titre">Un prix fixe, puis une formule au mois</h2></div>
+<p class="intro">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p></div>
+<div class="bande-grille">
+{"".join(colonnes)}
+</div>
+<a class="lien-fleche lien-clair" href="/tarifs">Tout le détail des tarifs et de la méthode<span class="fleche" aria-hidden="true">→</span></a>
+</div>
+</section>"""
+
+
+def qui():
+    tel_fiche = (f'<a class="tel" href="tel:{e(C["telephoneLien"])}">{e(C["telephone"])}</a>' if C["telephone"] and C["telephoneLien"] else A_COMPLETER)
+    return f"""<section class="section qui" aria-labelledby="qui-titre">
+<div class="contenu">
+<div class="qui-texte revele">
+<p class="surtitre">Votre interlocuteur</p>
+<h2 id="qui-titre">Un seul interlocuteur, du premier appel au suivi</h2>
+<p class="qui-accroche">Je réalise chaque site moi-même, du premier échange à la mise en ligne.</p>
+<p class="qui-suite">Quand vous appelez, c'est moi qui réponds ou qui vous rappelle. Et c'est encore moi qui fais vos modifications chaque mois : vous parlez toujours à la personne qui a construit votre site.</p>
+</div>
+<div class="fiche revele">
+<div class="fiche-tete"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}" width="123" height="36" loading="lazy"><p class="petit">{e(S["metier"])}, partout en France, à distance.</p></div>
+<dl>
+<div class="ligne"><dt>Téléphone</dt><dd>{tel_fiche}<span class="petit fiche-dispo">{e(C["disponibilite"])}</span></dd></div>
+<div class="ligne"><dt>Email</dt><dd><a href="mailto:{e(C["email"])}">{e(C["email"])}</a></dd></div>
+<div class="ligne"><dt>Réponse</dt><dd>Sous {e(C["delaiReponse"])}</dd></div>
+</dl>
+</div>
+</div>
+</section>"""
+
+
+def fin_page(demo=False, jsonld=None):
+    return (f"""</main>
+{pied()}
+{barre_action()}
+""" + (fenetre_demo() + "\n" if demo else "")
+            + (f'<script type="application/ld+json">{json.dumps(jsonld, ensure_ascii=False)}</script>\n' if jsonld else "")
+            + "</body>\n</html>\n")
+
+
+def page_accueil():
     description = (f"{S['nom']}, {S['metier'].lower()} : sites vitrines pour artisans, livrés sous {O['creation']['delai']}. "
                    f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
     jsonld = {
@@ -433,20 +540,7 @@ def page_accueil():
                        "priceSpecification": {"@type": "UnitPriceSpecification", "price": f["prixMois"],
                                               "priceCurrency": "EUR", "unitCode": "MON"}})
     jsonld["makesOffer"] = offres
-    tel_fiche = (f'<a class="tel" href="tel:{e(C["telephoneLien"])}">{e(C["telephone"])}</a>' if C["telephone"] and C["telephoneLien"] else A_COMPLETER)
-    return tete(f"{S['nom']}, site vitrine pour artisans et indépendants", description, "/") + f"""<body>
-<a class="lien-evitement" href="#contenu">Aller au contenu</a>
-<header class="entete">
-<div class="contenu">
-<a class="logo" href="/"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}, accueil" width="150" height="44"></a>
-<div class="entete-actions">
-<nav id="nav-principale" class="nav" aria-label="Menu principal">{"".join(f'<a class="nav-lien" href="{h}">{n}</a>' for h, n in NAV)}</nav>
-<a class="bouton bouton-plein entete-devis" href="#devis">Demander un devis</a>
-<button type="button" class="menu-bouton" aria-expanded="false" aria-controls="nav-principale" hidden><span class="menu-icone" aria-hidden="true"></span>Menu</button>
-</div>
-</div>
-</header>
-<main id="contenu">
+    return tete(f"{S['nom']}, site vitrine pour artisans et indépendants", description, "/") + entete("/") + f"""<main id="contenu">
 <section class="hero" aria-labelledby="hero-titre">
 <div class="contenu">
 <div class="hero-texte">
@@ -454,26 +548,58 @@ def page_accueil():
 <h1 id="hero-titre">Votre <span class="insecable">savoir-faire</span> mérite un site à sa hauteur.</h1>
 <p class="hero-chapo">Je conçois votre site vitrine, je rédige vos textes et je le mets en ligne en {e(O["creation"]["delai"])}. Vous validez la maquette avant sa mise en ligne.</p>
 <p class="hero-prix"><strong>{euros(O["creation"]["prix"])}</strong><span>création du site, puis dès {euros(min(x["prixMois"] for x in O["formules"]))} par mois</span></p>
-<div class="hero-actions"><a class="bouton bouton-plein" href="#devis">Demander mon devis gratuit</a><a class="bouton" href="#realisations">Voir les réalisations</a></div>
+<div class="hero-actions" data-cta><a class="bouton bouton-plein" href="/devis">Demander mon devis gratuit</a><a class="bouton" href="/realisations">Voir les réalisations</a></div>
 <p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
 </div>
 {apercu_hero()}
 </div>
 </section>
 
-<section id="realisations" class="section section-papier" aria-labelledby="realisations-titre">
+<section class="section section-papier" aria-labelledby="realisations-titre">
 <div class="contenu">
-<div class="tete-section"><div><p class="surtitre">Réalisations</p><h2 id="realisations-titre">{e(titre_demos)}</h2></div>
-<p class="intro">{e(noms_txt)} {fictives} comme ceux que je livre. Ouvrez-les et parcourez-les comme le ferait l'un de vos clients.</p></div>
-<div class="projets">
-{projets()}
+<div class="tete-section"><div><p class="surtitre">Réalisations</p><h2 id="realisations-titre">{e(titre_demos())}</h2></div>
+<p class="intro">{e(intro_demos())} Ouvrez-les et parcourez-les comme le ferait l'un de vos clients.</p></div>
+<div class="cartes-projets">
+{cartes_projets()}
 </div>
 </div>
 </section>
 
-{offre()}
+{bande_tarifs()}
 
-<section id="methode" class="section section-papier" aria-labelledby="etapes-titre">
+{qui()}
+
+{appel_final()}
+""" + fin_page(jsonld=jsonld)
+
+
+def page_realisations():
+    description = f"Plomberie Duval et Atelier Garnier Rénovation : deux sites vitrines d'artisans à parcourir, construits comme ceux que je livre."
+    return tete(f"Réalisations, {S['nom']}", description, "/realisations") + entete("/realisations", "page-interne") + f"""<main id="contenu">
+<section class="section tete-page" aria-labelledby="realisations-titre">
+<div class="contenu">
+<div class="tete-section"><div><p class="surtitre">Réalisations</p><h1 id="realisations-titre">{e(titre_demos())}</h1></div>
+<p class="intro">{e(intro_demos())} Ouvrez-les et parcourez-les comme le ferait l'un de vos clients : sur ordinateur ou en vue téléphone.</p></div>
+<div class="projets">
+{projets().replace("<h3>", "<h2>").replace("</h3>", "</h2>")}
+</div>
+</div>
+</section>
+
+{appel_final()}
+""" + fin_page(demo=True)
+
+
+def page_tarifs():
+    cr = O["creation"]
+    description = (f"Création du site vitrine {euros(cr['prix'])}, puis hébergement dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. "
+                   "Méthode en 4 étapes et questions fréquentes.").replace("\u00a0", " ")
+    tarifs = offre().replace('<h2 id="tarifs-titre">', '<h1 id="tarifs-titre">').replace('</h2>\n<p class="intro">Offre réservée', '</h1>\n<p class="intro">Offre réservée', 1)
+    tarifs = tarifs.replace('class="section"', 'class="section tete-page"', 1)
+    return tete(f"Tarifs et méthode, {S['nom']}", description, "/tarifs") + entete("/tarifs", "page-interne") + f"""<main id="contenu">
+{tarifs}
+
+<section id="methode" class="section section-sauge" aria-labelledby="etapes-titre">
 <div class="contenu">
 <div class="tete-section"><div><p class="surtitre">Méthode</p><h2 id="etapes-titre">De notre premier échange à la mise en ligne</h2></div>
 <p class="intro">Quatre étapes. Vous validez la maquette avant toute mise en ligne.</p></div>
@@ -483,42 +609,25 @@ def page_accueil():
 </div>
 </section>
 
-<section class="section qui" aria-labelledby="qui-titre">
-<div class="contenu">
-<div class="qui-texte">
-<p class="surtitre">Votre interlocuteur</p>
-<h2 id="qui-titre">Un seul interlocuteur, du premier appel au suivi</h2>
-<p class="qui-accroche">Je réalise chaque site moi-même, du premier échange à la mise en ligne.</p>
-<p class="qui-suite">Quand vous appelez, c'est moi qui réponds ou qui vous rappelle. Et c'est encore moi qui fais vos modifications chaque mois : vous parlez toujours à la personne qui a construit votre site.</p>
-</div>
-<div class="fiche">
-<div class="fiche-tete"><img src="/images/logo-abdel-ben.svg" alt="{e(S["nom"])}" width="123" height="36" loading="lazy"><p class="petit">{e(S["metier"])}, partout en France, à distance.</p></div>
-<dl>
-<div class="ligne"><dt>Téléphone</dt><dd>{tel_fiche}<span class="petit fiche-dispo">{e(C["disponibilite"])}</span></dd></div>
-<div class="ligne"><dt>Email</dt><dd><a href="mailto:{e(C["email"])}">{e(C["email"])}</a></dd></div>
-<div class="ligne"><dt>Réponse</dt><dd>Sous {e(C["delaiReponse"])}</dd></div>
-</dl>
-</div>
-</div>
-</section>
-
 {questions()}
 
-{formulaire()}
-</main>
-{pied()}
-{barre_action()}
-{fenetre_demo()}
-<script type="application/ld+json">{json.dumps(jsonld, ensure_ascii=False)}</script>
-</body>
-</html>
-"""
+{appel_final()}
+""" + fin_page()
+
+
+def page_devis():
+    description = f"Demandez votre devis gratuit en 3 questions, ou appelez-moi. Réponse sous {C['delaiReponse']}, sans engagement."
+    form = formulaire().replace('<h2 id="devis-titre">Parlez-moi de votre projet</h2>', '<h1 id="devis-titre">Parlez-moi de votre projet</h1>')
+    form = form.replace('class="section devis"', 'class="section devis tete-page"', 1)
+    return tete(f"Devis gratuit et contact, {S['nom']}", description, "/devis") + entete("/devis", "page-interne") + f"""<main id="contenu">
+{form}
+""" + fin_page()
 
 
 # ---------------------------------------------------------------- pages légales
 
 def page_mentions():
-    return tete(f"Mentions légales, {S['nom']}", f"Mentions légales du site {S['adresseWeb'].replace('https://', '')} : éditeur, hébergeur, médiation, propriété intellectuelle.", "/mentions-legales") + entete_legale() + f"""<main class="legal">
+    return tete(f"Mentions légales, {S['nom']}", f"Mentions légales du site {S['adresseWeb'].replace('https://', '')} : éditeur, hébergeur, médiation, propriété intellectuelle.", "/mentions-legales") + entete_legale() + f"""<main id="contenu" class="legal">
 <h1>Mentions légales</h1>
 <p>Dernière mise à jour : {v(L["miseAJour"])}</p>
 <h2>Éditeur du site</h2>
@@ -535,13 +644,13 @@ def page_mentions():
 <h2>Données personnelles</h2>
 <p>Les informations envoyées par le formulaire de devis servent uniquement à répondre à la demande. Le détail figure dans la <a href="/confidentialite">politique de confidentialité</a>.</p>
 </main>
-""" + pied(legal=True) + "</body>\n</html>\n"
+""" + pied() + "</body>\n</html>\n"
 
 
 def page_confidentialite():
     origines = sorted({origine(d["adresse"]) for d in S["demos"] if origine(d["adresse"])})
     demos_txt = ", ".join(origines) if origines else A_COMPLETER
-    return tete(f"Confidentialité, {S['nom']}", "Politique de confidentialité : données du formulaire de devis, mesure d'audience sans cookie, durée de conservation, vos droits.", "/confidentialite") + entete_legale() + f"""<main class="legal">
+    return tete(f"Confidentialité, {S['nom']}", "Politique de confidentialité : données du formulaire de devis, mesure d'audience sans cookie, durée de conservation, vos droits.", "/confidentialite") + entete_legale() + f"""<main id="contenu" class="legal">
 <h1>Politique de confidentialité</h1>
 <p>Dernière mise à jour : {v(L["miseAJour"])}</p>
 <h2>Responsable du traitement</h2>
@@ -573,7 +682,7 @@ def page_confidentialite():
 <h2>Liens externes</h2>
 <p>Un clic sur un lien téléphone, email ou vers un autre site vous fait quitter ce site ; le service concerné applique sa propre politique.</p>
 </main>
-""" + pied(legal=True) + "</body>\n</html>\n"
+""" + pied() + "</body>\n</html>\n"
 
 
 def page_cgv():
@@ -587,7 +696,7 @@ def page_cgv():
         + (f"dépannage sous {e(O['delaiDepannage'])} si le site ne fonctionne plus." if x["depannage"] != "Sans dépannage" else "sans dépannage.")
         + "</li>"
         for x in O["formules"])
-    return tete(f"Conditions générales de vente, {S['nom']}", "Conditions générales de vente des sites vitrines et formules mensuelles d'Abdel Ben, réservées aux professionnels.", "/cgv") + entete_legale() + f"""<main class="legal">
+    return tete(f"Conditions générales de vente, {S['nom']}", "Conditions générales de vente des sites vitrines et formules mensuelles d'Abdel Ben, réservées aux professionnels.", "/cgv") + entete_legale() + f"""<main id="contenu" class="legal">
 <h1>Conditions générales de vente</h1>
 <p>Dernière mise à jour : {v(L["miseAJour"])}</p>
 <h2>1. Prestataire et clients</h2>
@@ -622,16 +731,16 @@ def page_cgv():
 <h2>9. Droit applicable et litiges</h2>
 <p>Ces conditions sont soumises au droit français. Tribunal compétent en cas de litige entre professionnels : {v(G["tribunal"])}.</p>
 </main>
-""" + pied(legal=True) + "</body>\n</html>\n"
+""" + pied() + "</body>\n</html>\n"
 
 
 def page_404():
-    return tete(f"Page introuvable, {S['nom']}", "Cette page n'existe pas.", "/404", index=False) + entete_legale() + """<main class="legal">
+    return tete(f"Page introuvable, {S['nom']}", "Cette page n'existe pas.", "/404", index=False) + entete_legale() + """<main id="contenu" class="legal">
 <h1>Page introuvable</h1>
 <p>Cette adresse ne correspond à aucune page du site.</p>
 <p><a class="bouton bouton-plein" href="/">Retour à l'accueil</a></p>
 </main>
-""" + pied(legal=True) + "</body>\n</html>\n"
+""" + pied() + "</body>\n</html>\n"
 
 
 # ---------------------------------------------------------------- fichiers Cloudflare Pages
@@ -699,6 +808,9 @@ def main():
     adresse = S["adresseWeb"].rstrip("/")
     pages = {
         "index.html": page_accueil(),
+        "realisations.html": page_realisations(),
+        "tarifs.html": page_tarifs(),
+        "devis.html": page_devis(),
         "mentions-legales.html": page_mentions(),
         "confidentialite.html": page_confidentialite(),
         "cgv.html": page_cgv(),
@@ -707,7 +819,7 @@ def main():
         "_redirects": redirects(),
         "robots.txt": f"User-agent: *\nAllow: /\n\nSitemap: {adresse}/sitemap.xml\n",
         "sitemap.xml": '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-                       + "".join(f"  <url><loc>{adresse}{p}</loc><lastmod>{AUJOURDHUI}</lastmod></url>\n" for p in ("/", "/mentions-legales", "/confidentialite", "/cgv"))
+                       + "".join(f"  <url><loc>{adresse}{p}</loc><lastmod>{AUJOURDHUI}</lastmod></url>\n" for p in ("/", "/realisations", "/tarifs", "/devis", "/mentions-legales", "/confidentialite", "/cgv"))
                        + "</urlset>\n",
     }
     controles(pages)

@@ -3,7 +3,7 @@
       Entre SITE-DEBUT et SITE-FIN : JSON strict (guillemets doubles, pas de virgule finale),
       car outils/build.py le relit pour générer les pages.
       Chaîne vide "" = information à compléter (affichée « [À COMPLÉTER] »).
-   2. Le reste : menu, fenêtre de démo, formulaire de devis. */
+   2. Le reste : menu, en-tête, barre du bas, apparitions, fenêtre de démo, formulaire de devis. */
 
 /* SITE-DEBUT */
 const SITE = {
@@ -143,6 +143,55 @@ const SITE = {
       if (ev.key === "Escape" && entete.classList.contains("menu-ouvert")) { ouvrirMenu(false); boutonMenu.focus(); }
     });
     document.addEventListener("click", (ev) => { if (!entete.contains(ev.target)) ouvrirMenu(false); });
+  }
+
+  /* ---------- En-tête : se cache quand on descend, revient quand on remonte ---------- */
+  if (entete) {
+    let dernier = window.scrollY;
+    let prevu = false;
+    const majEntete = () => {
+      const y = window.scrollY;
+      entete.classList.toggle("entete-defile", y > 8);
+      if (!entete.classList.contains("menu-ouvert")) {
+        if (y > dernier + 4 && y > 160) entete.classList.add("entete-cachee");
+        else if (y < dernier - 4 || y < 160) entete.classList.remove("entete-cachee");
+      }
+      dernier = y;
+      prevu = false;
+    };
+    window.addEventListener("scroll", () => {
+      if (!prevu) { prevu = true; requestAnimationFrame(majEntete); }
+    }, { passive: true });
+    entete.addEventListener("focusin", () => entete.classList.remove("entete-cachee"));
+    majEntete();
+  }
+
+  /* ---------- Barre du bas : visible seulement si aucun bouton d'appel ou de devis n'est à l'écran ---------- */
+  const barreAction = $("#barre-action");
+  if (barreAction) {
+    const cibles = $$("[data-cta]");
+    if ("IntersectionObserver" in window && cibles.length) {
+      const visibles = new Set();
+      const observateur = new IntersectionObserver((entrees) => {
+        entrees.forEach((en) => (en.isIntersecting ? visibles.add(en.target) : visibles.delete(en.target)));
+        barreAction.classList.toggle("barre-visible", visibles.size === 0);
+      }, { rootMargin: "0px 0px -80px 0px" });
+      cibles.forEach((c) => observateur.observe(c));
+    } else {
+      barreAction.classList.add("barre-visible");
+    }
+  }
+
+  /* ---------- Apparition douce des blocs au défilement ---------- */
+  const revelables = $$(".revele");
+  if (revelables.length && "IntersectionObserver" in window && !reduit()) {
+    document.documentElement.classList.add("anime");
+    const observateur = new IntersectionObserver((entrees) => {
+      entrees.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("vu"); observateur.unobserve(en.target); }
+      });
+    }, { rootMargin: "0px 0px -6% 0px", threshold: 0.06 });
+    revelables.forEach((el) => observateur.observe(el));
   }
 
   /* ---------- Fenêtre de démo ---------- */

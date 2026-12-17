@@ -83,3 +83,11 @@ Remplace la section précédente pour le design. Choix validés par Abdel :
 - Titre : « Votre savoir-faire mérite un site à sa hauteur. » (choisi par Abdel). Pas de photo dans « Un seul interlocuteur » (choix d'Abdel).
 - Réalisations : un bloc par démo (image, secteur, nom, présentation, points vérifiés dans les dépôts des démos, mention « entreprise fictive »). Les démos gardent leurs propres couleurs.
 - Tarifs en registre (lignes séparées par des filets), sans badge « recommandée ».
+
+## Site en 4 pages, couleurs et animations (17/12/2026)
+
+Choix d'Abdel :
+- 4 pages : `/` accueil (titre, aperçu des réalisations, bande des tarifs, interlocuteur), `/realisations`, `/tarifs` (tarifs, méthode, questions), `/devis` (formulaire et contact). Chaque page finit par l'appel « Parlons de votre site ».
+- Couleurs en plus : vert sauge (`--sauge`, `--sauge-clair`) pour les étiquettes et les fonds clairs, ocre (`--ocre`) pour les détails, brun nuit (`--nuit`) pour la bande des tarifs et le pied de page. Le terracotta reste réservé aux boutons.
+- Animations modérées : blocs qui apparaissent au défilement (classe `revele`), en-tête qui se cache en descendant et revient en remontant, menu animé, fondu entre les pages, questions qui s'ouvrent en douceur. Tout est coupé si le visiteur a choisi « réduire les animations ».
+- Barre du bas « Appeler / Devis gratuit » sur tous les écrans : elle n'apparaît que quand aucun élément marqué `data-cta` (boutons du haut, bouton devis de l'en-tête, appel final, formulaire, pied de page) n'est visible.

@@ -1,7 +1,7 @@
 # Généré par outils/build.py : ne pas modifier à la main.
 # Format Cloudflare Pages : https://developers.cloudflare.com/pages/configuration/headers/
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'sha256-fkqVHXOhWycExiZ2ZWIJ0+iPFFO/QFu6h+tWtzcbTOQ='; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src https://plomberie.abdelben.fr https://renovation.abdelben.fr; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; manifest-src 'self'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'sha256-hDOzrV17h/SwhEZpvYBjnguSq3I+aajJ+twkwGjQXyc='; img-src 'self'; font-src 'self'; connect-src 'self'; frame-src https://plomberie.abdelben.fr https://renovation.abdelben.fr; form-action 'self'; base-uri 'none'; object-src 'none'; frame-ancestors 'none'; manifest-src 'self'; upgrade-insecure-requests
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
