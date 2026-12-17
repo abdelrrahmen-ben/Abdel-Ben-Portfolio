@@ -40,7 +40,7 @@ const SITE = {
     "miseAJour": "17/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
-    "hebergeurTelephone": ""
+    "hebergeurTelephone": "+1 650 319 8930"
   },
   "offre": {
     "tva": "TVA non applicable, art. 293 B du CGI",

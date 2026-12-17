@@ -548,7 +548,7 @@ def page_confidentialite():
 <tbody>
 <tr><td>Répondre à une demande de devis (formulaire en 3 étapes)</td><td>Activité, nombre de pages, formule choisie, nom, entreprise, téléphone ou email, description du projet (facultative)</td><td>Mesures précontractuelles prises à votre demande (art. 6.1.b du RGPD)</td><td>3 ans après le dernier contact sans suite ; si vous devenez client, durée du contrat puis délais légaux</td></tr>
 <tr><td>Gestion des clients, devis et factures</td><td>Identité, coordonnées, éléments du devis et des factures</td><td>Contrat ; obligation légale</td><td>Durée du contrat + 5 ans ; pièces comptables 10 ans</td></tr>
-<tr><td>Sécurité du site (journaux techniques de l'hébergeur)</td><td>Adresse IP, date, page demandée, navigateur</td><td>Intérêt légitime (sécurité du site)</td><td>{A_COMPLETER} (durée fixée par l'hébergeur)</td></tr>
+<tr><td>Sécurité du site (journaux techniques de l'hébergeur)</td><td>Adresse IP, date, page demandée, navigateur</td><td>Intérêt légitime (sécurité du site)</td><td>Durée fixée par l'hébergeur, qui ne la publie pas</td></tr>
 </tbody>
 </table></div>
 <h2>Caractère obligatoire</h2>
@@ -556,7 +556,7 @@ def page_confidentialite():
 <h2>Destinataires</h2>
 <p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
 <h2>Transferts hors de l'Union européenne</h2>
-<p>L'hébergeur peut traiter des données hors de l'Union européenne : {A_COMPLETER} (garantie applicable, par exemple certification Data Privacy Framework ou clauses contractuelles types de la Commission européenne).</p>
+<p>L'hébergeur peut traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. est certifiée au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
 <h2>Fenêtre de démonstration</h2>
 <p>Le bouton « Parcourir la démo » ouvre, dans une fenêtre de ce site, un site de démonstration d'entreprise fictive hébergé à une autre adresse ({demos_txt}). Le site de démonstration est chargé seulement quand vous ouvrez cette fenêtre : votre navigateur contacte alors son hébergeur (adresse IP, page demandée). Le lien « Ouvrir dans un nouvel onglet » vous fait quitter ce site.</p>
 <h2>Cookies et traceurs</h2>
