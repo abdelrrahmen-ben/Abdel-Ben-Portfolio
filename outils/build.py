@@ -227,7 +227,7 @@ def offre():
 <div class="carte creation">
 <div class="creation-tete">
 <h3>{e(cr["nom"])}</h3>
-<p class="prix-ligne"><span class="prix">{euros(cr["prix"])}</span> <span class="prix-mention">{e(cr["mention"])}</span></p>
+<p class="prix-ligne"><span class="prix">{euros(cr["prix"])}</span>{(' <span class="prix-mention">' + e(cr["mention"]) + '</span>') if cr["mention"] else ""}</p>
 </div>
 <div class="creation-lignes">
 <div class="ligne"><span>Pages</span><b>Jusqu'à {cr["pagesIncluses"]} pages</b></div>
@@ -568,7 +568,7 @@ def page_cgv():
 <h2>3. Prix</h2>
 <p>Prix nets : {e(O["tva"])}.</p>
 <ul>
-<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])} ({e(cr["mention"])}), jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette.</li>
+<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette.</li>
 {formules}
 <li><b>Modifications en plus</b> : {euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois ; au-delà, sur devis.</li>
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>

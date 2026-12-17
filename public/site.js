@@ -37,7 +37,7 @@ const SITE = {
       "proprieteSite": "Le client devient propriétaire de son site après le paiement complet de la création.",
       "tribunal": "le tribunal de commerce d'Évry"
     },
-    "miseAJour": "16/12/2026",
+    "miseAJour": "17/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
     "hebergeurTelephone": ""
@@ -47,7 +47,7 @@ const SITE = {
     "creation": {
       "nom": "Création du site vitrine",
       "prix": 990,
-      "mention": "tarif de lancement",
+      "mention": "",
       "pagesIncluses": 5,
       "retours": 2,
       "delai": "une semaine ouvrée",
