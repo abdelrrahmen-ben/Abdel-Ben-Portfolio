@@ -240,7 +240,7 @@ def offre():
 <div class="registre">
 <div class="tarif revele">
 <div><h3>{e(cr["nom"])}</h3><p class="tarif-detail">Jusqu'à {cr["pagesIncluses"]} pages, textes rédigés par moi, {cr["retours"]} retours sur la maquette, en ligne sous {e(cr["delai"])}.</p></div>
-<p class="tarif-prix"><strong>{euros(cr["prix"])}</strong><span>une fois</span></p>
+<p class="tarif-prix"><span>dès</span><strong>{euros(cr["prix"])}</strong><span>une fois</span></p>
 </div>
 <p class="tarif-groupe">Ensuite, chaque mois</p>
 {chr(10).join(lignes)}
@@ -467,7 +467,7 @@ def cartes_projets():
 
 def bande_tarifs():
     cr = O["creation"]
-    colonnes = [f"""<div class="bande-col revele"><p class="bande-nom">{e(cr["nom"])}</p><p class="bande-prix"><strong>{euros(cr["prix"])}</strong> une fois</p><p class="bande-detail">Jusqu'à {cr["pagesIncluses"]} pages, textes rédigés, en ligne sous {e(cr["delai"])}.</p></div>"""]
+    colonnes = [f"""<div class="bande-col revele"><p class="bande-nom">{e(cr["nom"])}</p><p class="bande-prix">dès <strong>{euros(cr["prix"])}</strong> une fois</p><p class="bande-detail">Jusqu'à {cr["pagesIncluses"]} pages, textes rédigés, en ligne sous {e(cr["delai"])}.</p></div>"""]
     for x in O["formules"]:
         dep = "dépannage compris" if x["id"] == "maintenance" else "sans dépannage"
         modifs = f'{x["modifications"]} modification' + ("s" if x["modifications"] > 1 else "") + " par mois"
@@ -517,7 +517,7 @@ def fin_page(demo=False, jsonld=None):
 
 def page_accueil():
     description = (f"{S['nom']}, {S['metier'].lower()} : sites vitrines pour artisans, livrés sous {O['creation']['delai']}. "
-                   f"{euros(O['creation']['prix'])} puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
+                   f"Dès {euros(O['creation']['prix'])}, puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
     jsonld = {
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
@@ -547,7 +547,7 @@ def page_accueil():
 <p class="surtitre">Sites vitrines pour artisans et indépendants</p>
 <h1 id="hero-titre">Votre <span class="insecable">savoir-faire</span> mérite un site à sa hauteur.</h1>
 <p class="hero-chapo">Je conçois votre site vitrine, je rédige vos textes et je le mets en ligne en {e(O["creation"]["delai"])}. Vous validez la maquette avant sa mise en ligne.</p>
-<p class="hero-prix"><strong>{euros(O["creation"]["prix"])}</strong><span>création du site, puis dès {euros(min(x["prixMois"] for x in O["formules"]))} par mois</span></p>
+<p class="hero-prix"><span>dès</span><strong>{euros(O["creation"]["prix"])}</strong><span>création du site jusqu'à {O["creation"]["pagesIncluses"]} pages, puis dès {euros(min(x["prixMois"] for x in O["formules"]))} par mois</span></p>
 <div class="hero-actions" data-cta><a class="bouton bouton-plein" href="/devis">Demander mon devis gratuit</a><a class="bouton" href="/realisations">Voir les réalisations</a></div>
 <p class="petit hero-mention">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
 </div>
@@ -592,7 +592,7 @@ def page_realisations():
 
 def page_tarifs():
     cr = O["creation"]
-    description = (f"Création du site vitrine {euros(cr['prix'])}, puis hébergement dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. "
+    description = (f"Création du site vitrine dès {euros(cr['prix'])}, puis hébergement dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. "
                    "Méthode en 4 étapes et questions fréquentes.").replace("\u00a0", " ")
     tarifs = offre().replace('<h2 id="tarifs-titre">', '<h1 id="tarifs-titre">').replace('</h2>\n<p class="intro">Offre réservée', '</h1>\n<p class="intro">Offre réservée', 1)
     tarifs = tarifs.replace('class="section"', 'class="section tete-page"', 1)
