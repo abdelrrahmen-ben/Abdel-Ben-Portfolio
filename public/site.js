@@ -37,7 +37,7 @@ const SITE = {
       "proprieteSite": "Le client devient propriétaire de son site après le paiement complet de la création.",
       "tribunal": "le tribunal de commerce d'Évry"
     },
-    "miseAJour": "17/12/2026",
+    "miseAJour": "19/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
     "hebergeurTelephone": "+1 650 319 8930"
@@ -50,6 +50,7 @@ const SITE = {
       "mention": "",
       "pagesIncluses": 5,
       "retours": 2,
+      "retourEnPlus": 30,
       "delai": "une semaine ouvrée",
       "delaiDetail": "Délai compté après validation de la maquette et réception de vos photos. Éléments reçus après 18 h, le week-end ou un jour férié : délai compté à partir du jour ouvré suivant à 8 h.",
       "domaine": "Le nom de domaine reste à la charge du client, à son nom."

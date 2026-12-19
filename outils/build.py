@@ -249,6 +249,7 @@ def offre():
 <dl class="precisions revele">
 <div class="ligne"><dt>Une modification</dt><dd>Remplacer une image, modifier un texte de {m["caracteresMax"]} caractères maximum ou changer un prix. Traitée sous {e(m["delai"])}, non cumulable d'un mois sur l'autre.</dd></div>
 <div class="ligne"><dt>Modifications en plus</dt><dd>{euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois. Au-delà, sur devis.</dd></div>
+<div class="ligne"><dt>Retour en plus</dt><dd>Au-delà des {cr["retours"]} retours sur la maquette : {euros(cr["retourEnPlus"])} par retour.</dd></div>
 <div class="ligne"><dt>Page en plus</dt><dd>{euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</dd></div>
 <div class="ligne"><dt>Engagement</dt><dd>{e(O["duree"])}</dd></div>
 </dl>
@@ -263,7 +264,7 @@ def questions():
         ("Je n'ai pas de photos de mes chantiers.",
          "Les photos de votre téléphone suffisent : je les recadre et je les allège. En attendant, je peux mettre des images libres de droits, jamais présentées comme vos chantiers."),
         ("Je n'ai pas le temps de m'en occuper.",
-         f"Comptez un échange au départ, puis la relecture de la maquette. J'écris les textes ; vous disposez de {cr['retours']} retours avant de valider."),
+         f"Comptez un échange au départ, puis la relecture de la maquette. J'écris les textes ; vous disposez de {cr['retours']} retours avant de valider, puis {euros(cr['retourEnPlus'])} par retour en plus."),
         ("Le site m'appartient-il ?",
          "Oui, dès que la création est payée en entier. Le nom de domaine est à votre nom dès le départ."),
         ("Que se passe-t-il si j'arrête l'abonnement ?",
@@ -706,7 +707,7 @@ def page_cgv():
 <h2>3. Prix</h2>
 <p>Prix nets : {e(O["tva"])}.</p>
 <ul>
-<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette.</li>
+<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette ; au-delà, {euros(cr["retourEnPlus"])} par retour supplémentaire.</li>
 {formules}
 <li><b>Modifications en plus</b> : {euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois ; au-delà, sur devis.</li>
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>
