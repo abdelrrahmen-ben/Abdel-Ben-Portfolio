@@ -355,6 +355,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visib
 .carte-projet-texte { display: block; margin-top: 10px; color: var(--brun); max-width: 48ch; }
 .carte-projet-lien { display: inline-flex; align-items: center; min-height: var(--cible-min); margin-top: 10px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 5px; }
 @media (min-width: 48rem) { .cartes-projets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px; } }
+@media (min-width: 64rem) { .cartes-projets { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; } }
 @media (min-width: 64rem) { .cartes-projets { gap: 56px; } }
 .projet :is(h2, h3) { font-size: calc(var(--t-h3) + 6px); margin-top: 10px; }
 .projet-texte { margin-top: 14px; color: var(--brun); max-width: 48ch; }
@@ -732,7 +733,7 @@ fieldset { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
   .bouton:active, .bouton:hover { transform: none; }
   .revele { opacity: 1 !important; transform: none !important; }
 }</style>
-<script src="/site.js" integrity="sha384-K/GsQWqB3I2jM7Oco2Tyw5iXRQJHbGmDKmGbH4rXzGUk1hxgYrZdg7bUmiRLc6Vh" defer></script>
+<script src="/site.js" integrity="sha384-iNRY/Ra5hSa8+/UCSJuNyqSK0eir5BvX05p+fiu3Als7UwCyALacYDDSZRxN+i6l" defer></script>
 </head>
 <body>
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
@@ -769,8 +770,8 @@ fieldset { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
 
 <section class="section section-papier" aria-labelledby="realisations-titre">
 <div class="contenu">
-<div class="tete-section"><div><p class="surtitre">Réalisations</p><h2 id="realisations-titre">Deux sites construits de A à Z</h2></div>
-<p class="intro">Plomberie Duval et Atelier Garnier Rénovation sont des entreprises fictives. Leurs sites sont construits comme ceux que je livre. Ouvrez-les et parcourez-les comme le ferait l'un de vos clients.</p></div>
+<div class="tete-section"><div><p class="surtitre">Réalisations</p><h2 id="realisations-titre">Trois sites construits de A à Z</h2></div>
+<p class="intro">Plomberie Duval, Atelier Garnier Rénovation et Maison Ravel sont des entreprises fictives. Leurs sites sont construits comme ceux que je livre. Ouvrez-les et parcourez-les comme le ferait l'un de vos clients.</p></div>
 <div class="cartes-projets">
 <a class="carte-projet revele" href="/realisations#duval">
 <span class="carte-projet-image"><img src="/images/demo-duval-carte-540.webp" srcset="/images/demo-duval-carte-540.webp 540w, /images/demo-duval-carte.webp 660w" sizes="(min-width: 64rem) 560px, calc(100vw - 42px)" alt="" width="660" height="412" loading="lazy" decoding="async"></span>
@@ -784,6 +785,13 @@ fieldset { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
 <span class="projet-secteur"><span class="etiquette">Rénovation intérieure</span> Lyon</span>
 <span class="carte-projet-titre">Atelier Garnier Rénovation</span>
 <span class="carte-projet-texte">Un site de rénovation : chantiers en photos, déroulé d&#x27;un chantier, demande de devis en 3 étapes avec photos.</span>
+<span class="carte-projet-lien">Voir la réalisation<span class="fleche" aria-hidden="true">→</span></span>
+</a>
+<a class="carte-projet revele" href="/realisations#ravel">
+<span class="carte-projet-image"><img src="/images/demo-ravel-carte-540.webp" srcset="/images/demo-ravel-carte-540.webp 540w, /images/demo-ravel-carte.webp 660w" sizes="(min-width: 64rem) 560px, calc(100vw - 42px)" alt="" width="660" height="412" loading="lazy" decoding="async"></span>
+<span class="projet-secteur"><span class="etiquette">Restaurant</span> Bordeaux</span>
+<span class="carte-projet-titre">Maison Ravel</span>
+<span class="carte-projet-texte">Un site de restaurant : la carte et les prix, le lieu en photos, une demande de réservation, un accueil animé au défilement.</span>
 <span class="carte-projet-lien">Voir la réalisation<span class="fleche" aria-hidden="true">→</span></span>
 </a>
 </div>

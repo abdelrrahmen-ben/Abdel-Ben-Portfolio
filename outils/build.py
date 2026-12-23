@@ -575,7 +575,8 @@ def page_accueil():
 
 
 def page_realisations():
-    description = f"Plomberie Duval et Atelier Garnier Rénovation : deux sites vitrines d'artisans à parcourir, construits comme ceux que je livre."
+    noms = [d["titre"] for d in S["demos"]]
+    description = f"{', '.join(noms[:-1])} et {noms[-1]} : des sites vitrines à parcourir, construits comme ceux que je livre."
     return tete(f"Réalisations, {S['nom']}", description, "/realisations") + entete("/realisations", "page-interne") + f"""<main id="contenu">
 <section class="section tete-page" aria-labelledby="realisations-titre">
 <div class="contenu">

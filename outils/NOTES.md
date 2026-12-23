@@ -91,3 +91,8 @@ Choix d'Abdel :
 - Couleurs en plus : vert sauge (`--sauge`, `--sauge-clair`) pour les étiquettes et les fonds clairs, ocre (`--ocre`) pour les détails, brun nuit (`--nuit`) pour la bande des tarifs et le pied de page. Le terracotta reste réservé aux boutons.
 - Animations modérées : blocs qui apparaissent au défilement (classe `revele`), en-tête qui se cache en descendant et revient en remontant, menu animé, fondu entre les pages, questions qui s'ouvrent en douceur. Tout est coupé si le visiteur a choisi « réduire les animations ».
 - Barre du bas « Appeler / Devis gratuit » sur tous les écrans : elle n'apparaît que quand aucun élément marqué `data-cta` (boutons du haut, bouton devis de l'en-tête, appel final, formulaire, pied de page) n'est visible.
+
+## Troisième démo : Maison Ravel (23/12/2026)
+- Restaurant fictif à Bordeaux, https://restaurant.abdelben.fr, dépôt `site-restaurant`. Sa règle `frame-ancestors` autorise seulement https://abdelben.fr.
+- Accueil : trois cartes sur une ligne à partir de 1024 px.
+- Captures `public/images/demo-ravel-*.webp` : haut de page 1440 x 899, page entière prise avec les animations réduites.

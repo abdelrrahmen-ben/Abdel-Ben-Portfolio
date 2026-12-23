@@ -110,6 +110,19 @@ const SITE = {
       "capture": "/images/demo-garnier-carte.webp",
       "captureLongue": "/images/demo-garnier-page.webp",
       "captureLongueTaille": [1200, 5331]
+    },
+    {
+      "id": "ravel",
+      "titre": "Maison Ravel",
+      "ville": "Bordeaux",
+      "metier": "Restaurant",
+      "description": "Un site de restaurant : la carte et les prix, le lieu en photos, une demande de réservation, un accueil animé au défilement.",
+      "points": ["Accueil animé au défilement", "Carte avec prix, allergènes et choix végétariens", "Formulaire de demande de réservation", "7 pages, dont le lieu et les infos pratiques"],
+      "adresse": "https://restaurant.abdelben.fr/",
+      "integrable": true,
+      "capture": "/images/demo-ravel-carte.webp",
+      "captureLongue": "/images/demo-ravel-page.webp",
+      "captureLongueTaille": [1200, 6673]
     }
   ],
   "formulaire": {
