@@ -96,3 +96,4 @@ Choix d'Abdel :
 - Restaurant fictif à Bordeaux, https://restaurant.abdelben.fr, dépôt `site-restaurant`. Sa règle `frame-ancestors` autorise seulement https://abdelben.fr.
 - Accueil : trois cartes sur une ligne à partir de 1024 px.
 - Captures `public/images/demo-ravel-*.webp` : haut de page 1440 x 899, page entière prise avec les animations réduites.
+- Page 404 : `wrangler.jsonc` (racine) demande à Cloudflare d'afficher `public/404.html` pour une adresse inconnue. Sans lui, la page était vide.
