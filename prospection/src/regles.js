@@ -1,0 +1,102 @@
+/* Règles sans accès au réseau ni à la base : testées dans tests/. */
+
+export const STATUTS = {
+  nouveau: "Nouveau prospect",
+  a_verifier: "Prospect à vérifier",
+  demo_generee: "Démo générée",
+  message_a_envoyer: "Message à envoyer",
+  message_envoye: "Message envoyé",
+  demo_consultee: "Démo consultée",
+  interesse: "Prospect intéressé",
+  discussion: "Discussion en cours",
+  relance: "Relance prévue",
+  rendez_vous: "Rendez-vous prévu",
+  devis: "Devis envoyé",
+  gagne: "Client gagné",
+  perdu: "Prospect perdu",
+  ne_plus: "Ne plus contacter",
+};
+// Statuts d'avant le premier message : seuls ceux-là avancent tout seuls à l'envoi.
+export const AVANT_ENVOI = ["nouveau", "a_verifier", "demo_generee", "message_a_envoyer"];
+
+export const SERVICES = {
+  fuite: "Dépannage fuite et canalisation",
+  chaudiere: "Installation et remplacement de chaudière",
+  entretien: "Entretien annuel de chaudière",
+  "salle-de-bain": "Salle de bain",
+  debouchage: "Débouchage",
+  "recherche-de-fuite": "Recherche de fuite",
+};
+export const ACTIVITES = ["Plombier", "Plombier chauffagiste"];
+export const SOURCES = ["Recherche internet", "Fiche Google", "Registre des entreprises", "Annuaire professionnel", "Recommandation", "Rencontre"];
+
+export const REGLAGES = {
+  limite_jour: "10",
+  duree_mois: "36",
+  modele: `{bonjour}, je suis Abdel Ben, je crée des sites internet pour les artisans.
+
+Je n'ai pas trouvé de site pour {entreprise}, alors j'ai préparé une démo à votre nom pour vous montrer ce que ça donnerait :
+{lien}
+
+Dites-moi ce que vous en pensez. Et si vous préférez que je ne vous recontacte pas, répondez « non » et j'arrête là.`,
+};
+
+export const norme = (t) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ").replace(/\b(sarl|sasu|sas|eurl|ei|eirl|ets|etablissements|entreprise)\b/g, " ")
+    .replace(/\s+/g, " ").trim();
+
+// « 06 12 34 56 78 » → « +33612345678 ». null si le numéro n'est pas valable.
+export function telephone(saisie) {
+  const n = saisie.replace(/\(0\)/g, "").replace(/[\s.\-()/]/g, "").replace(/^00/, "+");
+  if (!n) return "";
+  const fr = n.match(/^(?:\+33|0)([1-9]\d{8})$/);
+  if (fr) return "+33" + fr[1];
+  return /^\+(?!33)[1-9]\d{7,14}$/.test(n) ? n : null;
+}
+
+const LONGUEURS = { entreprise: 120, prenom: 60, nom: 60, ville: 80, adresse: 160, cp: 10, email: 160, lien_google: 500, google_place_id: 300, infos: 1000, notes: 5000 };
+
+/* Vérifie une fiche, entière (creation) ou en partie. Renvoie { champs, erreurs }. */
+export function verifier(d, creation) {
+  const champs = {}, erreurs = {};
+  for (const [cle, max] of Object.entries(LONGUEURS)) {
+    if (d[cle] === undefined) continue;
+    const long = cle === "infos" || cle === "notes";
+    if (typeof d[cle] !== "string") { erreurs[cle] = "Texte attendu."; continue; }
+    const t = d[cle].replace(long ? /[\u0000-\u0009\u000B-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g, " ").trim();
+    if (t.length > max) erreurs[cle] = `${max} caractères maximum.`;
+    else champs[cle] = t;
+  }
+  if (d.telephone !== undefined) {
+    const t = telephone(String(d.telephone));
+    if (t === null) erreurs.telephone = "Numéro incomplet : 10 chiffres attendus.";
+    else champs.telephone = t;
+  }
+  if (champs.email && !/^[^\s@<>"?&]+@[^\s@<>"?&]+\.[^\s@<>"?&]+$/.test(champs.email)) erreurs.email = "Adresse email incomplète.";
+  if (champs.email) champs.email = champs.email.toLowerCase();
+  if (champs.lien_google && !/^https:\/\/([a-z0-9-]+\.)*(google\.(com|fr)|goo\.gl)\//i.test(champs.lien_google)) erreurs.lien_google = "Collez un lien Google Maps.";
+  if (d.services !== undefined) {
+    if (!Array.isArray(d.services) || d.services.some((s) => !Object.hasOwn(SERVICES, s))) erreurs.services = "Service inconnu.";
+    else champs.services = d.services.length === Object.keys(SERVICES).length ? "" : d.services.join(",");
+  }
+  if (d.activite !== undefined) ACTIVITES.includes(d.activite) ? champs.activite = d.activite : erreurs.activite = "Activité inconnue.";
+  if (d.source !== undefined) SOURCES.includes(d.source) ? champs.source = d.source : erreurs.source = "À choisir.";
+  if (d.statut !== undefined) Object.hasOwn(STATUTS, d.statut) ? champs.statut = d.statut : erreurs.statut = "Statut inconnu.";
+  if (d.site_verifie !== undefined) champs.site_verifie = d.site_verifie ? 1 : 0;
+  for (const cle of ["entreprise", "ville"])
+    if ((creation || d[cle] !== undefined) && !champs[cle] && !erreurs[cle]) erreurs[cle] = "À remplir.";
+  if (creation && !champs.source && !erreurs.source) erreurs.source = "À choisir.";
+  if (champs.entreprise !== undefined) champs.nom_norme = norme(champs.entreprise) || champs.entreprise.toLowerCase();
+  if (champs.ville !== undefined) champs.ville_norme = norme(champs.ville);
+  return { champs, erreurs };
+}
+
+// Date du jour à Paris, « 2026-12-24 » : la limite quotidienne repart à minuit chez vous.
+export const jourParis = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(date));
+
+// Une cellule qui commence par = + - @ serait exécutée comme une formule par un tableur.
+export const celluleCsv = (v) => {
+  const t = String(v ?? "");
+  return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`;
+};

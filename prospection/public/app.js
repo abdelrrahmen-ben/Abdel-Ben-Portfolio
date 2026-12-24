@@ -1,0 +1,297 @@
+import { ecrire, estFixe, liensEnvoi, lisible } from "./message.js";
+
+const page = document.getElementById("page");
+const annonce = document.getElementById("annonce");
+let ctx;          // réglages, listes et compteur du jour
+let filtre = { texte: "", statut: "" };
+let rendu = 0;    // ignore la réponse d'une page déjà quittée
+
+/* Crée un élément. Les textes passent toujours par le DOM : une fiche ne peut pas injecter de code. */
+function el(balise, props = {}, ...enfants) {
+  const n = document.createElement(balise);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else if (k in n && k !== "list") n[k] = v;
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  n.append(...enfants.flat().filter((e) => e !== null && e !== undefined && e !== false && e !== ""));
+  return n;
+}
+
+async function api(chemin, methode = "GET", corps) {
+  let r;
+  try {
+    r = await fetch("/api/" + chemin, { method: methode, headers: corps && { "Content-Type": "application/json" }, body: corps && JSON.stringify(corps) });
+  } catch { throw new Error("Connexion impossible. Vérifiez internet, ou rechargez la page pour vous reconnecter."); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(d.erreur || "Accès refusé. Rechargez la page pour vous reconnecter."), d);
+  return d;
+}
+
+let minuterie;
+function dire(texte, grave) {
+  annonce.textContent = texte;
+  annonce.className = grave ? "visible grave" : "visible";
+  clearTimeout(minuterie);
+  minuterie = setTimeout(() => (annonce.className = ""), grave ? 7000 : 3000);
+}
+// Bloque le bouton pendant l'action : un double appui ne l'exécute pas deux fois.
+const action = (fn) => async (e) => {
+  const b = e.currentTarget;
+  b.disabled = true;
+  try { await fn(e); } catch (err) { dire(err.message, true); } finally { b.disabled = false; }
+};
+const quand = (iso) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+/* ---------- Liste ---------- */
+async function liste() {
+  const n = ++rendu;
+  const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
+  if (n !== rendu) return;
+  ctx = c;
+  const zone = el("ul", { className: "fiches" });
+  const compte = el("p", { className: "doux" });
+  function afficher() {
+    const t = filtre.texte.toLowerCase();
+    const vus = prospects.filter((p) => (!filtre.statut || p.statut === filtre.statut) && `${p.entreprise} ${p.ville} ${p.prenom} ${p.nom} ${p.telephone} ${lisible(p.telephone)}`.toLowerCase().includes(t));
+    compte.textContent = pluriel(vus.length, "prospect");
+    zone.replaceChildren(...vus.map((p) => el("li", {}, el("a", { href: "#/p/" + p.id },
+      el("span", { className: "fiche-nom" }, p.entreprise),
+      el("span", { className: "doux" }, p.ville),
+      el("span", { className: "statut s-" + p.statut }, ctx.statuts[p.statut]),
+      el("span", { className: "doux visite" }, p.derniere_visite ? "Vu le " + quand(p.derniere_visite) : "Pas encore vu")))));
+    if (!vus.length) zone.append(el("li", { className: "vide" }, prospects.length ? "Aucun prospect ne correspond." : el("span", {}, "Aucun prospect pour l'instant. ", el("a", { href: "#/ajouter" }, "Ajouter le premier"))));
+  }
+  page.replaceChildren(
+    el("h1", {}, "Prospects"),
+    el("p", { className: "jour" }, el("b", {}, `${ctx.envoyes} sur ${ctx.reglages.limite_jour}`), " nouveaux contacts aujourd'hui"),
+    el("div", { className: "filtres" },
+      el("label", {}, "Rechercher", el("input", { type: "search", value: filtre.texte, placeholder: "Nom, ville, téléphone", oninput: (e) => { filtre.texte = e.target.value; afficher(); } })),
+      el("label", {}, "Statut", choix({ "": "Tous", ...ctx.statuts }, filtre.statut, { onchange: (e) => { filtre.statut = e.target.value; afficher(); } }))),
+    compte, zone);
+  afficher();
+}
+
+const choix = (options, valeur, props) => {
+  const s = el("select", props, Object.entries(options).map(([v, t]) => el("option", { value: v }, t)));
+  s.value = valeur;
+  return s;
+};
+const memes = (t) => Object.fromEntries(t.map((x) => [x, x]));
+
+/* ---------- Formulaire (ajout et modification) ---------- */
+function champ(nom, titre, props = {}, aide) {
+  const { zone, ...reste } = props;
+  return el("div", { className: "champ" }, el("label", { htmlFor: "c-" + nom }, titre),
+    el(zone ? "textarea" : "input", { id: "c-" + nom, name: nom, ...reste, "aria-describedby": "e-" + nom }),
+    aide && el("p", { className: "doux" }, aide), el("p", { className: "erreur", id: "e-" + nom }));
+}
+function selection(nom, titre, options, valeur) {
+  return el("div", { className: "champ" }, el("label", { htmlFor: "c-" + nom }, titre), choix(options, valeur, { id: "c-" + nom, name: nom, "aria-describedby": "e-" + nom }), el("p", { className: "erreur", id: "e-" + nom }));
+}
+function montrerErreurs(form, champs) {
+  form.querySelectorAll(".erreur").forEach((e) => (e.textContent = ""));
+  form.querySelectorAll("[aria-invalid]").forEach((e) => e.removeAttribute("aria-invalid"));
+  let premier;
+  for (const [nom, texte] of Object.entries(champs || {})) {
+    const zone = form.querySelector("#e-" + nom), saisie = form.elements[nom];
+    if (!zone) continue;
+    zone.textContent = texte;
+    if (saisie instanceof Element) { saisie.setAttribute("aria-invalid", "true"); premier ??= saisie; }
+  }
+  const repli = premier?.closest("details");
+  if (repli) repli.open = true;
+  premier?.focus();
+}
+
+function formulaireFiche(p, envoyer, texteBouton) {
+  const v = (n) => p?.[n] ?? "";
+  const alerte = el("div", { className: "alerte", role: "alert", hidden: true });
+  const bouton = el("button", { className: "bouton plein large", type: "submit" }, texteBouton);
+  const form = el("form", { className: "formulaire", noValidate: true },
+    champ("entreprise", "Nom de l'entreprise", { value: v("entreprise"), autocomplete: "off", required: true }),
+    champ("ville", "Ville", { value: v("ville"), autocomplete: "off", required: true }),
+    champ("telephone", "Téléphone", { value: lisible(v("telephone")), type: "tel", inputMode: "tel", autocomplete: "off" }),
+    selection("source", "Où l'avez-vous trouvé ?", p ? memes(ctx.sources) : { "": "Choisir", ...memes(ctx.sources) }, v("source")),
+    el("details", { open: !!p }, el("summary", {}, "Plus d'informations"),
+      champ("prenom", "Prénom du responsable", { value: v("prenom"), autocomplete: "off" }),
+      champ("nom", "Nom du responsable", { value: v("nom"), autocomplete: "off" }),
+      champ("email", "Email professionnel", { value: v("email"), type: "email", inputMode: "email", autocomplete: "off", autocapitalize: "none" }),
+      champ("adresse", "Adresse", { value: v("adresse"), autocomplete: "off" }),
+      champ("cp", "Code postal", { value: v("cp"), inputMode: "numeric", autocomplete: "off" }),
+      selection("activite", "Activité", memes(ctx.activites), v("activite") || ctx.activites[0]),
+      el("fieldset", {}, el("legend", {}, "Services montrés sur la démo"),
+        Object.entries(ctx.services).map(([id, nom]) => el("label", { className: "case" }, el("input", { type: "checkbox", name: "services", value: id, checked: !p || p.services.includes(id) }), nom))),
+      champ("lien_google", "Lien de la fiche Google Maps", { value: v("lien_google"), type: "url", autocomplete: "off" }),
+      champ("infos", "Informations sur l'entreprise", { value: v("infos"), zone: true, rows: 3 })),
+    alerte, bouton);
+
+  async function soumettre(forcer) {
+    const d = Object.fromEntries(new FormData(form));
+    d.services = new FormData(form).getAll("services");
+    if (forcer) d.forcer = true;
+    alerte.hidden = true;
+    montrerErreurs(form);
+    bouton.disabled = true;
+    try { await envoyer(d); } catch (e) {
+      if (e.champs) montrerErreurs(form, e.champs);
+      alerte.replaceChildren(el("p", {}, e.message),
+        e.doublon ? el("a", { href: "#/p/" + e.doublon.id }, "Voir sa fiche") : "",
+        e.doublon && !e.doublon.certain ? el("button", { type: "button", className: "bouton", onclick: () => soumettre(true) }, "C'est une autre entreprise") : "");
+      alerte.hidden = false;
+    } finally { bouton.disabled = false; }
+  }
+  form.addEventListener("submit", (e) => { e.preventDefault(); soumettre(); });
+  form.addEventListener("input", ({ target }) => { // l'erreur disparaît dès que le champ est corrigé
+    if (!target.hasAttribute("aria-invalid")) return;
+    target.removeAttribute("aria-invalid");
+    form.querySelector("#e-" + target.name).textContent = "";
+  });
+  return form;
+}
+
+async function ajouter() {
+  const n = ++rendu;
+  ctx ??= await api("contexte");
+  if (n !== rendu) return;
+  page.replaceChildren(el("h1", {}, "Ajouter un prospect"),
+    el("p", { className: "doux" }, "Ajoutez seulement des entreprises sans site internet. Le lien de démo est créé en même temps."),
+    formulaireFiche(null, async (d) => { const p = await api("prospects", "POST", d); location.hash = "#/p/" + p.id; }, "Ajouter et créer la démo"));
+  page.querySelector("input").focus();
+}
+
+/* ---------- Fiche ---------- */
+async function fiche(id) {
+  const n = ++rendu;
+  const [p, c] = await Promise.all([api("prospects/" + id), api("contexte")]);
+  if (n !== rendu) return;
+  ctx = c;
+  afficherFiche(p);
+}
+
+function afficherFiche(p, texteSaisi) {
+  const arret = p.statut === "ne_plus", fini = arret || p.statut === "gagne";
+  const plein = !p.message_envoye_le && ctx.envoyes >= Number(ctx.reglages.limite_jour);
+  const maj = async (chemin, methode, corps, texte) => {
+    const garde = document.getElementById("message")?.value; // un message en cours d'écriture n'est pas perdu
+    const ancien = p.lien;
+    const nouveau = await api(`prospects/${p.id}${chemin}`, methode, corps);
+    ctx = await api("contexte");
+    if (location.hash === "#/p/" + p.id) afficherFiche(nouveau, garde?.replaceAll(ancien, nouveau.lien));
+    if (texte) dire(texte);
+  };
+  const copier = async (texte, dit) => { await navigator.clipboard.writeText(texte); dire(dit); };
+
+  const statut = choix(ctx.statuts, p.statut, {
+    id: "statut", onchange: async () => {
+      const v = statut.value, corps = { statut: v };
+      if (v === "ne_plus" && !confirm(`Ne plus jamais contacter ${p.entreprise} ? Son lien de démo sera coupé et ses coordonnées bloquées.`)) return (statut.value = p.statut);
+      if (arret && v !== "ne_plus") {
+        if (!confirm(`${p.entreprise} a demandé à ne plus être contacté. Lever ce blocage seulement si cette personne vous l'a demandé, ou si c'était une erreur. Continuer ?`)) return (statut.value = p.statut);
+        corps.lever_opposition = true;
+      }
+      try { await maj("", "PATCH", corps, "Statut enregistré"); } catch (e) { statut.value = p.statut; dire(e.message, true); }
+    },
+  });
+
+  /* Message */
+  const zone = el("textarea", { id: "message", rows: 11, value: texteSaisi ?? ecrire(ctx.reglages.modele, p) });
+  const confirmer = el("div", { className: "confirmer", hidden: true });
+  const envoi = (canal, titre, manque) => {
+    const possible = liensEnvoi(p, "")[canal];
+    return el("button", {
+      type: "button", className: canal === "whatsapp" ? "bouton plein large" : "bouton", disabled: !possible || plein, title: possible ? "" : manque,
+      onclick: () => {
+        const url = liensEnvoi(p, zone.value)[canal];
+        canal === "whatsapp" ? window.open(url, "_blank", "noopener") : (location.href = url);
+        confirmer.replaceChildren(el("p", {}, "Le message est-il parti ?"),
+          el("button", { type: "button", className: "bouton plein", onclick: action(() => maj("/envoye", "POST", { canal }, "Envoi enregistré")) }, "C'est envoyé"),
+          el("button", { type: "button", className: "bouton", onclick: () => (confirmer.hidden = true) }, "Pas encore"));
+        confirmer.hidden = false;
+      },
+    }, titre);
+  };
+  const message = fini ? el("p", { className: "alerte" }, arret ? "Cette personne ne veut plus être contactée. Aucun message n'est proposé." : "C'est votre client : plus de message de prospection.")
+    : [el("label", { htmlFor: "message" }, p.message_envoye_le ? "Premier message, envoyé le " + quand(p.message_envoye_le) : "Premier message"), zone,
+      !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
+      plein && el("p", { className: "alerte" }, `Limite de ${ctx.reglages.limite_jour} nouveaux contacts atteinte pour aujourd'hui.`),
+      !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
+      estFixe(p.telephone) && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
+      el("div", { className: "actions" }, envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email"),
+        el("button", { type: "button", className: "bouton", onclick: action(() => copier(zone.value, "Message copié")) }, "Copier")),
+      confirmer];
+
+  /* Notes */
+  const notes = el("textarea", { id: "notes", rows: 4, value: p.notes });
+
+  page.replaceChildren(
+    el("a", { className: "retour", href: "#/" }, "Tous les prospects"),
+    el("h1", {}, p.entreprise),
+    el("p", { className: "doux" }, `${p.activite}, ${p.ville}`, p.telephone && " · ", p.telephone && el("a", { href: "tel:" + p.telephone }, lisible(p.telephone))),
+    el("div", { className: "colonnes" },
+      el("div", {},
+        el("section", {}, el("h2", {}, "Visites de la démo"),
+          p.suivi_refuse ? el("p", {}, "Le suivi a été refusé sur la démo : les visites ne sont plus enregistrées.")
+            : p.derniere_visite ? el("p", { className: "vue" }, el("b", {}, quand(p.derniere_visite)), `Dernière visite. ${pluriel(p.visites, "visite")} en tout.`)
+              : el("p", {}, "Pas encore de visite."),
+          !p.suivi_refuse && p.ouvertures > 0 && el("p", { className: "doux" }, `Lien chargé ${p.ouvertures} fois, robots de messagerie compris.`),
+          el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "GET", undefined, "À jour")) }, "Actualiser")),
+        el("section", {}, el("h2", {}, "Message"), message)),
+      el("div", {},
+        el("section", {}, el("label", { htmlFor: "statut", className: "h2" }, "Statut"), statut,
+          el("label", { className: "case" }, el("input", { type: "checkbox", checked: !!p.site_verifie, onchange: action((e) => maj("", "PATCH", { site_verifie: e.target.checked }, "Enregistré")) }), "J'ai vérifié : pas de site internet")),
+        el("section", {}, el("h2", {}, "Lien de démo"),
+          el("p", { className: "lien" }, p.demo_active ? p.lien : "Lien désactivé"),
+          el("div", { className: "actions" },
+            p.demo_active ? [el("a", { className: "bouton", href: p.lien + "&apercu=1", target: "_blank", rel: "noopener" }, "Voir la démo"),
+              el("button", { type: "button", className: "bouton", onclick: action(() => copier(p.lien, "Lien copié")) }, "Copier le lien"),
+              el("button", { type: "button", className: "bouton", onclick: action(() => maj("/lien", "POST", { action: "desactiver" }, "Lien désactivé")) }, "Désactiver")]
+              : !arret && el("button", { type: "button", className: "bouton", onclick: action(() => maj("/lien", "POST", { action: "activer" }, "Lien réactivé")) }, "Réactiver"),
+            !arret && el("button", { type: "button", className: "bouton", onclick: action(async () => { if (confirm("Créer un nouveau lien ? L'ancien ne marchera plus, même s'il a déjà été envoyé.")) await maj("/lien", "POST", { action: "regenerer" }, "Nouveau lien créé"); }) }, "Nouveau lien")),
+          el("p", { className: "doux" }, "« Voir la démo » n'est pas compté comme une visite. Ouvrir le lien copié, si.")),
+        el("section", {}, el("label", { htmlFor: "notes", className: "h2" }, "Notes"), notes,
+          el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { notes: notes.value }, "Notes enregistrées")) }, "Enregistrer les notes")),
+        el("details", { className: "modifier" }, el("summary", {}, "Modifier les informations"),
+          p.lien_google && el("p", {}, el("a", { href: p.lien_google, target: "_blank", rel: "noopener noreferrer" }, "Voir la fiche Google Maps")),
+          formulaireFiche(p, async (d) => { const x = await api("prospects/" + p.id, "PATCH", d); afficherFiche(x); dire("Informations enregistrées"); }, "Enregistrer"),
+          el("p", { className: "doux" }, "Ajouté le " + quand(p.cree_le)),
+          el("button", { type: "button", className: "bouton danger", onclick: action(async () => { if (confirm(`Supprimer définitivement ${p.entreprise} et son historique ?`)) { await api("prospects/" + p.id, "DELETE"); location.hash = "#/"; dire("Prospect supprimé"); } }) }, "Supprimer ce prospect")))));
+}
+
+/* ---------- Réglages ---------- */
+async function reglages() {
+  const n = ++rendu;
+  ctx = await api("contexte");
+  if (n !== rendu) return;
+  const r = ctx.reglages;
+  const form = el("form", { className: "formulaire", noValidate: true },
+    champ("limite_jour", "Nouveaux contacts par jour", { type: "number", min: 1, max: 50, value: r.limite_jour, inputMode: "numeric" }, "Au-delà, WhatsApp risque de bloquer votre compte."),
+    champ("duree_mois", "Durée de conservation, en mois", { type: "number", min: 1, max: 36, value: r.duree_mois, inputMode: "numeric" }, "Sans activité pendant cette durée, un prospect est supprimé automatiquement. Les clients gagnés sont gardés."),
+    champ("modele", "Modèle du premier message", { zone: true, rows: 12, value: r.modele }, "Mots remplacés : {bonjour}, {prenom}, {entreprise}, {ville}, {lien}. Gardez votre nom et la phrase qui permet de refuser."),
+    el("button", { className: "bouton plein large", type: "submit" }, "Enregistrer"));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    montrerErreurs(form);
+    try { ctx = await api("contexte", "PUT", Object.fromEntries(new FormData(form))); dire("Réglages enregistrés"); }
+    catch (err) { montrerErreurs(form, err.champs); dire(err.message, true); }
+  });
+  page.replaceChildren(el("h1", {}, "Réglages"), form,
+    el("section", {}, el("h2", {}, "Vos données"), el("p", {}, "Un fichier avec tous vos prospects, à ouvrir dans Numbers ou Excel."),
+      el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects")));
+}
+
+/* ---------- Navigation ---------- */
+async function aller() {
+  const [, vue, id] = location.hash.split("/");
+  document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === (vue === "p" ? "#/" : "#/" + (vue || "")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  scrollTo(0, 0);
+  const n = rendu + 1;
+  try { await (vue === "ajouter" ? ajouter() : vue === "reglages" ? reglages() : vue === "p" ? fiche(id) : liste()); }
+  catch (e) {
+    if (n === rendu) page.replaceChildren(el("p", { className: "alerte", role: "alert" }, e.message), el("button", { className: "bouton", onclick: aller }, "Réessayer"));
+  }
+}
+addEventListener("hashchange", aller);
+aller();

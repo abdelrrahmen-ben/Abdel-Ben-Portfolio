@@ -1,0 +1,18 @@
+// Outil privé de prospection (crm.abdelben.fr). Mise en ligne : voir LISEZ-MOI.md.
+{
+  "name": "prospection",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "crm.abdelben.fr", "custom_domain": true }],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    // database_id : à remplacer par celui que donne « npx wrangler d1 create prospection ».
+    { "binding": "BASE", "database_name": "prospection", "database_id": "A-COMPLETER", "migrations_dir": "migrations" }
+  ],
+  // Chaque nuit : suppression des prospects trop anciens (durée réglable dans l'outil).
+  "triggers": { "crons": ["15 3 * * *"] },
+  // Secrets, jamais ici : ACCES_EQUIPE, ACCES_AUD, ACCES_EMAIL (npx wrangler secret put NOM).
+  "observability": { "enabled": true }
+}
