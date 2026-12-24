@@ -8,8 +8,7 @@
   "routes": [{ "pattern": "crm.abdelben.fr", "custom_domain": true }],
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
   "d1_databases": [
-    // database_id : à remplacer par celui que donne « npx wrangler d1 create prospection ».
-    { "binding": "BASE", "database_name": "prospection", "database_id": "A-COMPLETER", "migrations_dir": "migrations" }
+    { "binding": "BASE", "database_name": "prospection", "database_id": "97c34dcb-0143-4a54-916d-aa29b4c2d9d0", "migrations_dir": "migrations" }
   ],
   // Chaque nuit : suppression des prospects trop anciens (durée réglable dans l'outil).
   "triggers": { "crons": ["15 3 * * *"] },

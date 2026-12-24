@@ -36,7 +36,7 @@ Ensuite, dans deux fenêtres du Terminal :
 ## Mise en ligne (dans cet ordre)
 
 1. `npx wrangler@4 login`
-2. `npx wrangler@4 d1 create prospection --location weur`, puis copier l'identifiant dans `wrangler.jsonc` (`database_id`)
+2. `npx wrangler@4 d1 create prospection --jurisdiction eu`, puis copier l'identifiant dans `wrangler.jsonc` (`database_id`)
 3. `npx wrangler@4 d1 migrations apply prospection --remote`
 4. `npx wrangler@4 deploy` : l'outil refuse tout le monde tant que les étapes 5 et 6 ne sont pas faites
 5. Cloudflare, Zero Trust, Access : créer une application pour `crm.abdelben.fr`, connexion par code email, une seule adresse autorisée
