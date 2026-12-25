@@ -10,7 +10,7 @@ const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // ut
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
 const ENTETES = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr https://geo.api.gouv.fr https://data.ademe.fr https://bodacc-datadila.opendatasoft.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr https://geo.api.gouv.fr https://data.ademe.fr https://bodacc-datadila.opendatasoft.com https://cloudflare-dns.com; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
   "X-Robots-Tag": "noindex",
@@ -208,6 +208,20 @@ async function etats(base, { fiches }) {
   return reponse(200, fiches.map((f, i) => (non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(noms[i]) ? "ajoute" : "")));
 }
 
+/* Transmet la page d'accueil d'un site au navigateur, en texte brut, pour vérifier à qui elle appartient. */
+async function lirePage({ domaine }) {
+  if (typeof domaine !== "string" || domaine.length > 100 || !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(domaine)) return erreur(400, "Adresse illisible.");
+  let bloquee = false;
+  const r = await Promise.any([`https://${domaine}/`, `https://www.${domaine}/`, `http://${domaine}/`].map(async (url) => {
+    const x = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; verification-site)", Accept: "text/html" }, signal: AbortSignal.timeout(6000) });
+    if (x.ok) return x;
+    bloquee ||= [401, 403, 429, 503].includes(x.status);
+    await x.body?.cancel();
+    throw new Error(x.status);
+  })).catch(() => null);
+  return new Response(r?.body ?? "", { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Page": r ? "lue" : bloquee ? "bloquee" : "absente" } });
+}
+
 async function api(requete, env, chemin) {
   const base = env.BASE, m = requete.method;
   let d = {};
@@ -224,6 +238,7 @@ async function api(requete, env, chemin) {
   if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
   if (chemin === "etats" && m === "POST") return etats(base, d);
+  if (chemin === "page" && m === "POST") return lirePage(d);
   if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {

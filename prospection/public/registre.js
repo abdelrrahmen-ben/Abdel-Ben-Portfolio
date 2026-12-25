@@ -32,6 +32,9 @@ export function fiche(r) {
 const ANNUAIRES = /qualit-enr\.org|pagesjaunes\.fr|facebook\.com|instagram\.com/i; // ce n'est pas un site à elle
 const MESSAGERIES = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|orange|wanadoo|free|sfr|neuf|laposte|icloud|me|bbox|aol|numericable|club-internet|protonmail|gmx|cegetel|9online|aliceadsl|noos)\.[a-z.]+$/i;
 
+// Une adresse à son propre nom de domaine annonce presque toujours un site.
+export const emailPerso = (email) => !!email && !MESSAGERIES.test(email);
+
 /* Une ligne de la liste RGE → une fiche, ou null si elle n'a pas de téléphone ou déclare déjà un site. */
 export function certifiee(l) {
   const tel = (l.telephone || "").match(/(?:\+33|0)[\s.]*[1-9](?:[\s.-]*\d{2}){4}/)?.[0];
@@ -40,7 +43,7 @@ export function certifiee(l) {
   return {
     siret: l.siret, entreprise: casse(l.nom_entreprise, true).slice(0, 120), ville: casse(l.commune).slice(0, 80), cp: l.code_postal || "",
     adresse: casse(l.adresse || "").slice(0, 160), telephone: tel, email: valable ? email : "",
-    portable: /^(\+33|0)[\s.]*[67]/.test(tel), siteProbable: valable && !MESSAGERIES.test(email), // adresse à son propre nom de domaine
+    portable: /^(\+33|0)[\s.]*[67]/.test(tel), siteProbable: valable && emailPerso(email),
   };
 }
 

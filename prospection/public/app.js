@@ -1,5 +1,6 @@
 import { aFaire, ecrire, estFixe, etape, liensEnvoi, lisible, variante } from "./message.js";
 import { certifies, inscrits, localiser } from "./registre.js";
+import { siteDe, sitesDe } from "./sites.js";
 
 const page = document.getElementById("page");
 const annonce = document.getElementById("annonce");
@@ -192,6 +193,7 @@ async function chercher() {
   if (n !== rendu) return;
   const zone = el("ul", { className: "fiches trouves" }), compte = el("p", { className: "doux", role: "status" });
   const autres = el("div", { className: "actions" });
+  const listeEcartes = el("ul", { className: "historique" }), titreEcartes = el("summary"), ecartes = el("details", { hidden: true }, titreEcartes, listeEcartes);
   const suite = el("button", { type: "button", className: "bouton", hidden: true, onclick: action(() => charger(false)) }, "Voir plus de plombiers");
   const ajout = el("button", { type: "button", className: "bouton plein large", onclick: action(ajouterCoches) });
   const barre = el("div", { className: "barre", hidden: true }, ajout);
@@ -209,7 +211,7 @@ async function chercher() {
   }
   const ligne = (f) => {
     const nom = [el("span", { className: "fiche-nom" }, f.entreprise), el("span", { className: "doux" }, `${f.adresse}, ${f.cp} ${f.ville}`),
-      f.telephone && el("span", {}, `${lisible(f.telephone)}${f.portable ? ", portable" : ", fixe"}`), f.siteProbable && el("span", { className: "doux" }, "A peut-être un site : " + f.email.split("@")[1])];
+      f.telephone && el("span", {}, `${lisible(f.telephone)}${f.portable ? ", portable" : ", fixe"}`), f.site === undefined && !f.etat && el("span", { className: "doux" }, "Site non vérifié, à contrôler vous-même")];
     const carte = el("a", { className: "carte", href: lienCarte(f), target: "_blank", rel: "noopener noreferrer", "aria-label": `Voir ${f.entreprise} sur Google Maps` }, "Voir sur Google Maps");
     if (f.etat) return el("li", {}, el("div", { className: "trouve" }, nom, el("span", { className: "statut" }, f.etat === "refus" ? "Ne plus contacter" : "Déjà ajouté")), carte);
     const li = el("li", {}, el("label", { className: "trouve" }, el("input", { type: "checkbox", onchange: compter }), nom), carte);
@@ -219,7 +221,7 @@ async function chercher() {
   async function charger(debut) {
     const moi = debut ? ++numero : numero; // une nouvelle recherche annule la précédente
     const change = () => moi !== numero || n !== rendu;
-    if (debut) { pageLue = 0; tous = []; vus = new Set(); zone.replaceChildren(); autres.replaceChildren(); suite.hidden = true; compter(); }
+    if (debut) { pageLue = 0; tous = []; vus = new Set(); zone.replaceChildren(); autres.replaceChildren(); listeEcartes.replaceChildren(); ecartes.hidden = true; suite.hidden = true; compter(); }
     compte.textContent = "Recherche et vérification en cours…";
     const certifie = recherche.type === "rge";
     let encore, ajoutes = 0;
@@ -239,23 +241,32 @@ async function chercher() {
         const neuves = r.fiches.filter((f) => !vus.has(f.siret));
         const etats = neuves.length ? await api("etats", "POST", { fiches: neuves.map(({ siret, entreprise, ville }) => ({ siret, entreprise, ville })) }) : [];
         if (change()) return;
+        neuves.forEach((f, k) => { f.etat = etats[k]; });
+        const aVoir = neuves.filter((f) => !f.etat);
+        const sites = await sitesDe(aVoir, (k) => { if (!change()) compte.textContent = `Recherche de sites internet : ${k} sur ${aVoir.length}…`; });
+        if (change()) return;
         pageLue++;
-        neuves.forEach((f, k) => { f.etat = etats[k]; vus.add(f.siret); });
-        zone.append(...neuves.map(ligne));
-        ajoutes += neuves.length;
+        aVoir.forEach((f, k) => { f.site = sites[k]; });
+        neuves.forEach((f) => vus.add(f.siret));
+        const gardes = neuves.filter((f) => !f.site), sortis = neuves.filter((f) => f.site);
+        zone.append(...gardes.map(ligne));
+        listeEcartes.append(...sortis.map((f) => el("li", {}, el("span", {}, f.entreprise), el("a", { href: `http://${f.site.domaine}/`, target: "_blank", rel: "noopener noreferrer" }, f.site.domaine + (f.site.sur ? "" : " (à confirmer)")))));
+        ecartes.hidden = !listeEcartes.children.length;
+        titreEcartes.textContent = `${pluriel(listeEcartes.children.length, "plombier")} ${listeEcartes.children.length > 1 ? "écartés" : "écarté"} : site trouvé`;
+        ajoutes += gardes.filter((f) => !f.etat).length;
         encore = r.suite;
         if (!encore) break;
       }
     } catch (e) { if (!change()) { compte.textContent = e.message; suite.hidden = !pageLue; } return; }
     suite.hidden = !encore;
-    const total = certifie ? tous.length : vus.size;
-    compte.textContent = total ? `${pluriel(total, "plombier")} autour de ${lieu.nom}${!certifie && encore ? ", il y en a d'autres" : ""}.` : `Aucun plombier trouvé autour de ${lieu.nom}. Essayez une distance plus grande.`;
+    const total = zone.children.length;
+    compte.textContent = total ? `${pluriel(total, "plombier")} sans site trouvé autour de ${lieu.nom}${encore ? ", il y en a d'autres" : ""}.` : `Aucun plombier sans site autour de ${lieu.nom}. Essayez une distance plus grande.`;
   }
   async function ajouterCoches() {
     const cases = coches(), rates = [];
     let faits = 0;
     for (const c of cases) {
-      const li = c.closest("li"), { etat, portable, siteProbable, ...f } = li.fiche;
+      const li = c.closest("li"), { etat, portable, siteProbable, site, ...f } = li.fiche;
       ajout.textContent = `Ajout ${faits + rates.length + 1} sur ${cases.length}…`;
       try { await api("prospects", "POST", { ...f, source: f.telephone ? "Liste officielle des artisans RGE" : "Registre des entreprises" }); faits++; li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); }
       catch (e) { rates.push(e.message); if (!e.doublon && !e.erreur) break; if (e.doublon) li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); else c.checked = false; }
@@ -271,8 +282,8 @@ async function chercher() {
     try { await charger(true); } finally { bouton.disabled = false; }
   } }, el("label", {}, "Ville ou code postal", ville), el("label", {}, "Distance", rayon), el("label", {}, "Type de plombiers", type), bouton);
   page.replaceChildren(el("h1", {}, "Chercher des plombiers"),
-    el("p", { className: "doux" }, "Entreprises ouvertes, sans faillite connue, et qui acceptent la prospection. Celles qui déclarent déjà un site sont écartées quand l'information existe."),
-    form, compte, autres, zone, suite, barre);
+    el("p", { className: "doux" }, "Entreprises ouvertes, sans faillite connue, et qui acceptent la prospection. L'outil cherche leur site et écarte celles qui en ont un. Google Maps reste à regarder vous-même avant d'ajouter."),
+    form, compte, autres, zone, suite, ecartes, barre);
 }
 
 /* ---------- Fiche ---------- */
@@ -358,6 +369,10 @@ function afficherFiche(p, texteSaisi) {
   /* Prospect venu du registre : téléphone et absence de site à vérifier avant d'écrire */
   const aVerifier = p.statut === "a_verifier";
   const numeroVu = champ("telephone", "Téléphone", { value: lisible(p.telephone), type: "tel", inputMode: "tel", autocomplete: "off" });
+  const siteVu = el("p", { role: "status" }, "Recherche d'un site internet…");
+  if (aVerifier) siteDe(p).then((site) => siteVu.replaceChildren(...(site
+    ? [el("b", {}, site.sur ? "Elle a déjà un site : " : "Elle a peut-être un site : "), el("a", { href: `http://${site.domaine}/`, target: "_blank", rel: "noopener noreferrer" }, site.domaine)]
+    : [site === null ? "Aucun site trouvé par l'outil. Regardez quand même sa fiche Google Maps." : "La recherche de site n'a pas abouti. Vérifiez vous-même."])));
   const verification = aVerifier && el("form", { className: "verification", noValidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
@@ -365,6 +380,7 @@ function afficherFiche(p, texteSaisi) {
     catch (err) { montrerErreurs(f, err.champs); dire(err.message, true); }
   } }, el("h2", {}, "À vérifier avant d'écrire"),
     el("p", {}, "Vérifiez qu'elle travaille toujours et qu'elle n'a pas de site, puis contrôlez son numéro."),
+    siteVu,
     el("div", { className: "actions" }, el("a", { className: "bouton", href: lienCarte(p), target: "_blank", rel: "noopener noreferrer" }, "Voir sur Google Maps"),
     el("a", { className: "bouton", href: "https://www.google.com/search?" + new URLSearchParams({ q: `${p.entreprise} plombier ${p.ville}` }), target: "_blank", rel: "noopener noreferrer" }, "Chercher sur Google")),
     numeroVu,

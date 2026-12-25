@@ -69,7 +69,8 @@ Sources publiques, gratuites et sans clé, interrogées directement par votre na
 - **Bodacc** : écarte les liquidations, redressements et radiations.
 - **geo.api.gouv.fr** : position des villes.
 
-Une entreprise qui déclare un site est écartée. Si son email a son propre nom de domaine, elle est mise à la fin avec « A peut-être un site ».
+Un plombier qui a un site est écarté : site déclaré, email à son propre nom de domaine, ou site trouvé par l'outil.
+Pour le trouver, l'outil essaie les adresses probables (nom de l'entreprise en .fr et .com) et vérifie que la page porte son téléphone, son SIREN, ou sa ville et son métier. Un site au nom très différent peut lui échapper : regardez Google Maps avant d'ajouter.
 Aucune liste ne garantit qu'une entreprise travaille encore : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre contrôle.
 
 ## Base de données

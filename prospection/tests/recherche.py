@@ -15,7 +15,7 @@ def verifie(nom, ok):
 crees = []
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(15000); erreurs = []
+    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(30000); erreurs = []
     pg.on("pageerror", lambda e: erreurs.append(str(e)))
     photo = lambda n, entier=False: sortie and pg.screenshot(path=f"{sortie}/{n}.png", full_page=entier)
     large = lambda: not pg.evaluate("document.documentElement.scrollWidth > innerWidth")
@@ -28,13 +28,16 @@ with sync_playwright() as pw:
         for i in range(3): cases.nth(i).click()
         verifie("bouton d'ajout groupé", "Ajouter 3 plombiers" in pg.locator(".barre").inner_text()); photo("r1-recherche")
         verifie("rien ne dépasse", large())
+        ecartes = pg.locator("details li").all_text_contents(); verifie("plombiers avec un site écartés", len(ecartes) >= 3 and "JPCC" in " ".join(ecartes) and not any("JPCC" == x for x in pg.locator(".trouves .fiche-nom").all_inner_texts())); print("   affichés", avant, "écartés", len(ecartes))
+        pg.click("details summary"); pg.locator("details").scroll_into_view_if_needed(); photo("r6-ecartes"); pg.click("details summary")
+        verifie("adresse de page refusée si mal formée", [api("page", "POST", {"domaine": x})[0] for x in ("127.0.0.1", "localhost", "a.fr/x", "a.fr:80", 3)] == [400] * 5)
         pg.click(".barre button"); pg.wait_for_selector("text=3 plombiers ajoutés"); photo("r2-ajoutes")
         crees = [p for p in api("prospects")[1] if p["entreprise"] in noms]
         verifie("3 fiches créées, à vérifier", len(crees) == 3 and all(p["statut"] == "a_verifier" and p["siret"] and p["source"] == "Liste officielle des artisans RGE" and p["telephone"] and not p["site_verifie"] for p in crees))
         pg.click("text=Voir plus de plombiers"); cases.nth(avant).wait_for(); verifie("page suivante", True)
         pg.reload(); pg.click("button:text-is('Chercher')"); pg.wait_for_selector("text=Déjà ajouté"); verifie("déjà ajoutés signalés", pg.locator("text=Déjà ajouté").count() >= 3)
         a, b, c = crees
-        pg.goto(CRM + "/#/p/" + a["id"]); pg.wait_for_selector(".verification"); photo("r3-verifier", True)
+        pg.goto(CRM + "/#/p/" + a["id"]); pg.wait_for_selector("text=Aucun site trouvé par l'outil"); photo("r3-verifier", True)
         verifie("message caché avant vérification", pg.locator("#message").count() == 0 and large())
         verifie("lien Google", pg.locator(".verification a").last.get_attribute("href").startswith("https://www.google.com/search?q="))
         pg.fill(".verification [name=telephone]", "06 39"); pg.click("text=Pas de site, enregistrer"); pg.wait_for_selector("text=Numéro incomplet"); verifie("numéro faux refusé", True)

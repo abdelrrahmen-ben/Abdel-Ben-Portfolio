@@ -1,3 +1,4 @@
+import { domaines, parleDe } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -109,4 +110,15 @@ test("comparaison : version stable, A sans deuxième message", () => {
   assert.equal(variante({ id: "1a", variante: "" }, { modele_b: "x" }), "B");
   assert.equal(variante({ id: "2a", variante: "" }, { modele_b: "x" }), "A");
   assert.equal(variante({ id: "1a", variante: "A" }, { modele_b: "x" }), "A");
+});
+test("sites : adresses probables et preuve que la page est la sienne", () => {
+  const f = { entreprise: "SARL Santos & Fils", cp: "91700", ville: "Sainte-Genevieve-des-Bois", siret: "12345678900011", telephone: "06 39 98 12 34", email: "contact@santos.fr" };
+  const d = domaines(f);
+  assert.equal(d[0], "santos.fr");
+  for (const x of ["santosetfils.fr", "santos-et-fils.com", "santos-et-fils-91.fr", "santosetfilsplomberie.fr"]) assert.ok(d.includes(x), x);
+  assert.ok(domaines({ ...f, email: "santos.plomberie@orange.fr" }).includes("santosplomberie.fr"));
+  assert.ok(!domaines({ ...f, email: "a@orange.fr" }).includes("orange.fr"));
+  for (const h of ["Tél. <b>06.39.98.12.34</b>", "+33 6 39 98 12 34", "SIREN 123 456 789", "Plombier à Sainte Geneviève des Bois", "Chauffagiste 91700"]) assert.ok(parleDe(h, f), h);
+  for (const h of ["Plombier à Metz", "Sainte-Geneviève-des-Bois, mairie", "Domaine à vendre", ""]) assert.ok(!parleDe(h, f), h);
+  assert.ok(!parleDe("Domaine à vendre", { ...f, telephone: "" }));
 });
