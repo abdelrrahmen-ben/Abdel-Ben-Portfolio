@@ -1,14 +1,15 @@
 /* Outil privé de prospection.
-   - Par défaut : l'interface et l'API, réservées au propriétaire (Cloudflare Access).
+   - Par défaut : l'interface et l'API, réservées au propriétaire (mot de passe).
    - Demo : ce que la démo plomberie peut demander, et rien d'autre. Elle n'a pas accès à la base. */
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
-import { autorise } from "./acces.js";
+import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, verifier } from "./regles.js";
 
+const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
 const ENTETES = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
   "X-Robots-Tag": "noindex",
@@ -199,7 +200,8 @@ export default {
   async fetch(requete, env) {
     const { pathname } = new URL(requete.url);
     let r;
-    if (!(await autorise(requete, env))) r = new Response("Accès refusé.", { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (PUBLICS.test(pathname)) r = await env.ASSETS.fetch(requete);
+    else if (!(await autorise(requete, env))) r = await connexion(requete, env);
     else if (pathname.startsWith("/api/")) {
       try { r = await api(requete, env, pathname.slice(5)); }
       catch (e) { console.error(e); r = erreur(500, "Erreur du serveur. Rien n'a été perdu, réessayez."); }

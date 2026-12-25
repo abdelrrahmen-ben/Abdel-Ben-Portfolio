@@ -8,7 +8,7 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 |---|---|
 | `src/index.js` | Programme : API, limite du jour, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
-| `src/acces.js` | Vérifie que c'est bien vous (Cloudflare Access) |
+| `src/acces.js` | Vérifie que c'est bien vous (mot de passe) |
 | `public/` | L'interface |
 | `migrations/` | Structure de la base de données |
 | `tests/` | Contrôles automatiques |
@@ -38,10 +38,13 @@ Ensuite, dans deux fenêtres du Terminal :
 1. `npx wrangler@4 login`
 2. `npx wrangler@4 d1 create prospection --jurisdiction eu`, puis copier l'identifiant dans `wrangler.jsonc` (`database_id`)
 3. `npx wrangler@4 d1 migrations apply prospection --remote`
-4. `npx wrangler@4 deploy` : l'outil refuse tout le monde tant que les étapes 5 et 6 ne sont pas faites
-5. Cloudflare, Zero Trust, Access : créer une application pour `crm.abdelben.fr`, connexion par code email, une seule adresse autorisée
-6. `npx wrangler@4 secret put` pour `ACCES_EQUIPE` (ex. `nom.cloudflareaccess.com`), `ACCES_AUD` (identifiant de l'application) et `ACCES_EMAIL`
-7. Vérifier que `crm.abdelben.fr` demande bien un code, puis publier la branche de la démo plomberie
+4. `npx wrangler@4 deploy` : l'outil refuse tout le monde tant que l'étape 5 n'est pas faite
+5. Créer le mot de passe. Cette commande en fabrique un long et le met dans le presse-papiers :
+
+       P=$(openssl rand -hex 16); printf %s "$P" | pbcopy; printf %s "$P" | npx -y wrangler@4 secret put MOT_DE_PASSE
+
+   Le coller sur `crm.abdelben.fr` et l'enregistrer dans l'app Mots de passe. La relancer change le mot de passe et déconnecte tous les appareils (utile si le téléphone est perdu).
+6. Vérifier que `crm.abdelben.fr` demande bien le mot de passe, puis publier la branche de la démo plomberie
 
 ## Base de données
 

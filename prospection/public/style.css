@@ -93,3 +93,6 @@ main > section { margin-top: 40px; }
 }
 @media (min-width: 64rem) { .colonnes { grid-template-columns: 3fr 2fr; gap: 56px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+.connexion { max-width: 400px; padding-top: 72px; }
+.connexion form { margin-top: 24px; }
+.connexion .bouton { width: 100%; margin-top: 16px; }

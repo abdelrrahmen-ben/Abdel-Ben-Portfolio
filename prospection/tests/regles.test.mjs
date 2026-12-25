@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
 import { ecrire, estFixe, liensEnvoi, lisible } from "../public/message.js";
-import { autorise } from "../src/acces.js";
+import { autorise, connexion } from "../src/acces.js";
 
 test("téléphone", () => {
   for (const t of ["06 12 34 56 78", "0612345678", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6.12.34.56.78"]) assert.equal(telephone(t), "+33612345678");
@@ -38,24 +38,22 @@ test("jour de Paris et export", () => {
   assert.equal(celluleCsv("=1+1"), `"'=1+1"`);
   assert.equal(celluleCsv('a"b'), '"a""b"');
 });
-test("accès : seul un jeton signé, à jour et à la bonne adresse passe", async () => {
-  const algo = { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) };
-  const paire = await crypto.subtle.generateKey(algo, true, ["sign", "verify"]), autre = await crypto.subtle.generateKey(algo, true, ["sign", "verify"]);
-  const env = { ACCES_EQUIPE: "x.cloudflareaccess.com", ACCES_AUD: "aud", ACCES_EMAIL: "moi@exemple.fr" };
-  globalThis.fetch = async () => Response.json({ keys: [{ ...(await crypto.subtle.exportKey("jwk", paire.publicKey)), kid: "k" }] });
-  const b = (o) => Buffer.from(typeof o === "string" ? o : JSON.stringify(o)).toString("base64url");
-  const essai = async (c = {}, { cle = paire, alg = "RS256", e = env } = {}) => {
-    const debut = `${b({ alg, kid: "k" })}.${b({ iss: "https://x.cloudflareaccess.com", aud: ["aud"], email: "Moi@exemple.fr", exp: Date.now() / 1000 + 60, ...c })}`;
-    const s = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", cle.privateKey, Buffer.from(debut));
-    return autorise(new Request("https://crm/", { headers: { "Cf-Access-Jwt-Assertion": `${debut}.${Buffer.from(s).toString("base64url")}` } }), e);
-  };
-  assert.equal(await essai(), true);
-  assert.equal(await essai({ email: "autre@exemple.fr" }), false);
-  assert.equal(await essai({ exp: 1 }), false);
-  assert.equal(await essai({ aud: ["non"] }), false);
-  assert.equal(await essai({ iss: "https://y.cloudflareaccess.com" }), false);
-  assert.equal(await essai({}, { cle: autre }), false);
-  assert.equal(await essai({}, { alg: "none" }), false);
-  assert.equal(await essai({}, { e: {} }), false);
-  assert.equal(await autorise(new Request("https://crm/"), env), false);
+test("connexion : seul le bon mot de passe ouvre, et la session ne se falsifie pas", async () => {
+  const env = { MOT_DE_PASSE: "un-long-mot-de-passe", ESSAIS: { limit: async () => ({ success: true }) } };
+  const essai = (mdp, e = env, Origin = "https://crm") => connexion(new Request("https://crm/connexion", { method: "POST", headers: { Origin }, body: new URLSearchParams({ mdp }) }), e);
+  const entre = (Cookie, e = env, quand) => autorise(new Request("https://crm/", { headers: Cookie ? { Cookie } : {} }), e, quand);
+  const ok = await essai("un-long-mot-de-passe"), biscuit = ok.headers.get("Set-Cookie").split(";")[0];
+  assert.equal(ok.status, 303);
+  assert.match(ok.headers.get("Set-Cookie"), /Secure; HttpOnly; SameSite=Lax/);
+  assert.equal(await entre(biscuit), true);
+  assert.equal(await entre("a=b; " + biscuit + "; c=d"), true);
+  assert.equal(await entre(biscuit, env, Date.now() + 31 * 86400e3), false);
+  assert.equal(await entre(biscuit.replace(/=\d/, "=9")), false);
+  assert.equal(await entre(biscuit, { ...env, MOT_DE_PASSE: "un-autre-long-mot-de-passe" }), false);
+  assert.equal(await entre(""), false);
+  assert.equal(await entre(biscuit, {}), false);
+  for (const faux of ["", "non", "un-long-mot-de-passe2"]) assert.equal((await essai(faux)).status, 401);
+  assert.equal((await essai("un-long-mot-de-passe", env, "https://pirate")).status, 403);
+  assert.equal((await essai("court", { ...env, MOT_DE_PASSE: "court" })).status, 503);
+  assert.equal((await essai("un-long-mot-de-passe", { ...env, ESSAIS: { limit: async () => ({ success: false }) } })).status, 429);
 });
