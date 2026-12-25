@@ -1,4 +1,4 @@
-# Outil de prospection (V1)
+# Outil de prospection (V2)
 
 Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, crée leur lien de démo, prépare le message et note les visites.
 
@@ -8,6 +8,7 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 |---|---|
 | `src/index.js` | Programme : API, limite du jour, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
+| `src/registre.js` | Recherche de plombiers dans le registre officiel |
 | `src/acces.js` | Vérifie que c'est bien vous (mot de passe) |
 | `public/` | L'interface |
 | `migrations/` | Structure de la base de données |
@@ -32,6 +33,7 @@ Ensuite, dans deux fenêtres du Terminal :
 
     node --test tests/*.test.mjs
     python3 tests/parcours.py              (les deux programmes doivent tourner)
+    python3 tests/recherche.py             (interroge le vrai registre)
 
 ## Mise en ligne (dans cet ordre)
 
@@ -45,6 +47,17 @@ Ensuite, dans deux fenêtres du Terminal :
 
    Le coller sur `crm.abdelben.fr` et l'enregistrer dans l'app Mots de passe. La relancer change le mot de passe et déconnecte tous les appareils (utile si le téléphone est perdu).
 6. Vérifier que `crm.abdelben.fr` demande bien le mot de passe, puis publier la branche de la démo plomberie
+
+## Mettre à jour l'outil déjà en ligne
+
+    npx wrangler@4 d1 migrations apply prospection --remote
+    npx wrangler@4 deploy
+
+## Recherche de plombiers
+
+- Source : registre officiel (`recherche-entreprises.api.gouv.fr`) et annuaire des communes (`geo.api.gouv.fr`), gratuits et sans clé.
+- Seules les entreprises ouvertes, dont l'activité déclarée est l'installation d'eau et de gaz (code 43.22A), sont montrées. Celles qui refusent la prospection au registre sont écartées.
+- Le registre ne donne ni téléphone ni site : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre vérification.
 
 ## Base de données
 

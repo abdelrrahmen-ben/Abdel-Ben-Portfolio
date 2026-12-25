@@ -4,6 +4,7 @@ const page = document.getElementById("page");
 const annonce = document.getElementById("annonce");
 let ctx;          // réglages, listes et compteur du jour
 let filtre = { texte: "", statut: "" };
+let recherche = { ville: "Sainte-Geneviève-des-Bois", rayon: "10" };
 let rendu = 0;    // ignore la réponse d'une page déjà quittée
 
 /* Crée un élément. Les textes passent toujours par le DOM : une fiche ne peut pas injecter de code. */
@@ -62,7 +63,7 @@ async function liste() {
       el("span", { className: "doux" }, p.ville),
       el("span", { className: "statut s-" + p.statut }, ctx.statuts[p.statut]),
       el("span", { className: "doux visite" }, p.derniere_visite ? "Vu le " + quand(p.derniere_visite) : "Pas encore vu")))));
-    if (!vus.length) zone.append(el("li", { className: "vide" }, prospects.length ? "Aucun prospect ne correspond." : el("span", {}, "Aucun prospect pour l'instant. ", el("a", { href: "#/ajouter" }, "Ajouter le premier"))));
+    if (!vus.length) zone.append(el("li", { className: "vide" }, prospects.length ? "Aucun prospect ne correspond." : el("span", {}, "Aucun prospect pour l'instant. ", el("a", { href: "#/ajouter" }, "Ajouter le premier"), " ou ", el("a", { href: "#/chercher" }, "chercher des plombiers"))));
   }
   page.replaceChildren(
     el("h1", {}, "Prospects"),
@@ -162,6 +163,82 @@ async function ajouter() {
   page.querySelector("input").focus();
 }
 
+/* ---------- Recherche dans le registre officiel ---------- */
+async function chercher() {
+  const n = ++rendu;
+  ctx ??= await api("contexte");
+  if (n !== rendu) return;
+  const zone = el("ul", { className: "fiches trouves" }), compte = el("p", { className: "doux", role: "status" });
+  const autres = el("div", { className: "actions" });
+  const suite = el("button", { type: "button", className: "bouton", hidden: true, onclick: action(() => charger(false)) }, "Voir plus de plombiers");
+  const ajout = el("button", { type: "button", className: "bouton plein large", onclick: action(ajouterCoches) });
+  const barre = el("div", { className: "barre", hidden: true }, ajout);
+  const ville = el("input", { name: "ville", value: recherche.ville, required: true, autocomplete: "off", enterKeyHint: "search" });
+  const rayon = choix({ 5: "5 km", 10: "10 km", 20: "20 km", 30: "30 km", 50: "50 km" }, recherche.rayon, { name: "rayon" });
+  const bouton = el("button", { className: "bouton plein large", type: "submit" }, "Chercher");
+  const coches = () => [...zone.querySelectorAll("input:checked")];
+  let code = "", pageLue = 0, vus = new Set(), numero = 0;
+
+  function compter() {
+    const c = coches().length;
+    barre.hidden = !c;
+    ajout.textContent = "Ajouter " + pluriel(c, "plombier");
+  }
+  const ligne = (f) => {
+    const nom = [el("span", { className: "fiche-nom" }, f.entreprise), el("span", { className: "doux" }, `${f.adresse}, ${f.cp} ${f.ville}`)];
+    if (f.etat) return el("li", {}, el("div", { className: "trouve" }, nom, el("span", { className: "statut" }, f.etat === "refus" ? "Ne plus contacter" : "Déjà ajouté")));
+    const li = el("li", {}, el("label", { className: "trouve" }, el("input", { type: "checkbox", onchange: compter }), nom));
+    li.fiche = f;
+    return li;
+  };
+  async function charger(debut) {
+    const moi = debut ? ++numero : numero; // une nouvelle recherche annule la précédente
+    if (debut) { pageLue = 0; vus = new Set(); zone.replaceChildren(); autres.replaceChildren(); suite.hidden = true; compter(); }
+    compte.textContent = "Recherche en cours…";
+    let ajoutes = 0, r;
+    try {
+      // Une page peut ne contenir que des entreprises fermées : on continue, trois pages au plus.
+      for (let i = 0; i < 3 && ajoutes < 10; i++) {
+        r = await api("registre?" + new URLSearchParams({ ...recherche, code, page: pageLue + 1 }));
+        if (moi !== numero || n !== rendu) return;
+        pageLue++;
+        code = r.centre.code;
+        const neuves = r.fiches.filter((f) => !vus.has(f.siret));
+        neuves.forEach((f) => vus.add(f.siret));
+        zone.append(...neuves.map(ligne));
+        ajoutes += neuves.length;
+        if (!r.suite) break;
+      }
+    } catch (e) { if (moi === numero) { compte.textContent = e.message; suite.hidden = !pageLue; } return; }
+    suite.hidden = !r.suite;
+    compte.textContent = `${pluriel(vus.size, "plombier")} autour de ${r.centre.nom}${r.suite ? ", il y en a d'autres" : ""}.`;
+    if (debut) autres.replaceChildren(...(r.autres.length ? [el("span", { className: "doux" }, "Une autre ville ?"),
+      ...r.autres.map((a) => el("button", { type: "button", className: "bouton", onclick: action(() => { code = a.code; ville.value = recherche.ville = a.nom.replace(/ \(.*/, ""); return charger(true); }) }, a.nom))] : []));
+  }
+  async function ajouterCoches() {
+    const cases = coches(), rates = [];
+    let faits = 0;
+    for (const c of cases) {
+      const li = c.closest("li"), { etat, ...f } = li.fiche;
+      ajout.textContent = `Ajout ${faits + rates.length + 1} sur ${cases.length}…`;
+      try { await api("prospects", "POST", { ...f, source: "Registre des entreprises" }); faits++; li.replaceWith(ligne({ ...f, etat: "ajoute" })); }
+      catch (e) { rates.push(e.message); if (!e.doublon && !e.erreur) break; if (e.doublon) li.replaceWith(ligne({ ...f, etat: "ajoute" })); else c.checked = false; }
+    }
+    compter();
+    dire(faits ? `${pluriel(faits, "plombier")} ${faits > 1 ? "ajoutés" : "ajouté"}, à vérifier${rates.length ? `. ${rates.length} en échec : ${rates[0]}` : ""}` : rates[0], !!rates.length);
+  }
+  const form = el("form", { className: "formulaire recherche", noValidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    recherche = Object.fromEntries(new FormData(form));
+    code = "";
+    bouton.disabled = true;
+    try { await charger(true); } finally { bouton.disabled = false; }
+  } }, el("label", {}, "Ville ou code postal", ville), el("label", {}, "Distance", rayon), bouton);
+  page.replaceChildren(el("h1", {}, "Chercher des plombiers"),
+    el("p", { className: "doux" }, "Entreprises ouvertes du registre officiel. Il ne donne ni le téléphone ni le site internet : vous les vérifiez ensuite sur chaque fiche."),
+    form, compte, autres, zone, suite, barre);
+}
+
 /* ---------- Fiche ---------- */
 async function fiche(id) {
   const n = ++rendu;
@@ -223,13 +300,29 @@ function afficherFiche(p, texteSaisi) {
         el("button", { type: "button", className: "bouton", onclick: action(() => copier(zone.value, "Message copié")) }, "Copier")),
       confirmer];
 
+  /* Prospect venu du registre : téléphone et absence de site à vérifier avant d'écrire */
+  const aVerifier = p.statut === "a_verifier";
+  const numeroVu = champ("telephone", "Téléphone trouvé", { value: lisible(p.telephone), type: "tel", inputMode: "tel", autocomplete: "off" });
+  const verification = aVerifier && el("form", { className: "verification", noValidate: true, onsubmit: async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget;
+    try { await maj("", "PATCH", { telephone: f.elements.telephone.value, site_verifie: true }, "Vérifié : le message est prêt"); }
+    catch (err) { montrerErreurs(f, err.champs); dire(err.message, true); }
+  } }, el("h2", {}, "À vérifier avant d'écrire"),
+    el("p", {}, "Cherchez l'entreprise, puis notez son numéro si elle n'a pas de site."),
+    el("a", { className: "bouton", href: "https://www.google.com/search?" + new URLSearchParams({ q: `${p.entreprise} plombier ${p.ville}` }), target: "_blank", rel: "noopener noreferrer" }, "Chercher sur Google"),
+    numeroVu,
+    el("div", { className: "actions" }, el("button", { className: "bouton plein", type: "submit" }, "Pas de site, enregistrer"),
+      el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "perdu" }, "Classé perdu : a déjà un site")) }, "A déjà un site")));
+
   /* Notes */
   const notes = el("textarea", { id: "notes", rows: 4, value: p.notes });
 
-  page.replaceChildren(
+  page.replaceChildren(...[
     el("a", { className: "retour", href: "#/" }, "Tous les prospects"),
     el("h1", {}, p.entreprise),
     el("p", { className: "doux" }, `${p.activite}, ${p.ville}`, p.telephone && " · ", p.telephone && el("a", { href: "tel:" + p.telephone }, lisible(p.telephone))),
+    verification,
     el("div", { className: "colonnes" },
       el("div", {},
         el("section", {}, el("h2", {}, "Visites de la démo"),
@@ -238,10 +331,10 @@ function afficherFiche(p, texteSaisi) {
               : el("p", {}, "Pas encore de visite."),
           !p.suivi_refuse && p.ouvertures > 0 && el("p", { className: "doux" }, `Lien chargé ${p.ouvertures} fois, robots de messagerie compris.`),
           el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "GET", undefined, "À jour")) }, "Actualiser")),
-        el("section", {}, el("h2", {}, "Message"), message)),
+        !aVerifier && el("section", {}, el("h2", {}, "Message"), message)),
       el("div", {},
         el("section", {}, el("label", { htmlFor: "statut", className: "h2" }, "Statut"), statut,
-          el("label", { className: "case" }, el("input", { type: "checkbox", checked: !!p.site_verifie, onchange: action((e) => maj("", "PATCH", { site_verifie: e.target.checked }, "Enregistré")) }), "J'ai vérifié : pas de site internet")),
+          !aVerifier && el("label", { className: "case" }, el("input", { type: "checkbox", checked: !!p.site_verifie, onchange: action((e) => maj("", "PATCH", { site_verifie: e.target.checked }, "Enregistré")) }), "J'ai vérifié : pas de site internet")),
         el("section", {}, el("h2", {}, "Lien de démo"),
           el("p", { className: "lien" }, p.demo_active ? p.lien : "Lien désactivé"),
           el("div", { className: "actions" },
@@ -257,7 +350,8 @@ function afficherFiche(p, texteSaisi) {
           p.lien_google && el("p", {}, el("a", { href: p.lien_google, target: "_blank", rel: "noopener noreferrer" }, "Voir la fiche Google Maps")),
           formulaireFiche(p, async (d) => { const x = await api("prospects/" + p.id, "PATCH", d); afficherFiche(x); dire("Informations enregistrées"); }, "Enregistrer"),
           el("p", { className: "doux" }, "Ajouté le " + quand(p.cree_le)),
-          el("button", { type: "button", className: "bouton danger", onclick: action(async () => { if (confirm(`Supprimer définitivement ${p.entreprise} et son historique ?`)) { await api("prospects/" + p.id, "DELETE"); location.hash = "#/"; dire("Prospect supprimé"); } }) }, "Supprimer ce prospect")))));
+          el("button", { type: "button", className: "bouton danger", onclick: action(async () => { if (confirm(`Supprimer définitivement ${p.entreprise} et son historique ?`)) { await api("prospects/" + p.id, "DELETE"); location.hash = "#/"; dire("Prospect supprimé"); } }) }, "Supprimer ce prospect")))),
+  ].filter(Boolean));
 }
 
 /* ---------- Réglages ---------- */
@@ -288,7 +382,7 @@ async function aller() {
   document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === (vue === "p" ? "#/" : "#/" + (vue || "")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   scrollTo(0, 0);
   const n = rendu + 1;
-  try { await (vue === "ajouter" ? ajouter() : vue === "reglages" ? reglages() : vue === "p" ? fiche(id) : liste()); }
+  try { await (vue === "ajouter" ? ajouter() : vue === "chercher" ? chercher() : vue === "reglages" ? reglages() : vue === "p" ? fiche(id) : liste()); }
   catch (e) {
     if (n === rendu) page.replaceChildren(el("p", { className: "alerte", role: "alert" }, e.message), el("button", { className: "bouton", onclick: aller }, "Réessayer"));
   }

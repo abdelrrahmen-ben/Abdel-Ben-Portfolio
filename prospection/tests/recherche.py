@@ -1,0 +1,57 @@
+"""Recherche dans le registre et ajout groupé, en local (interroge le vrai registre).
+   python3 tests/recherche.py [dossier des captures]"""
+import json, sys, urllib.request, urllib.error, urllib.parse
+from playwright.sync_api import sync_playwright
+CRM = "http://localhost:8787"
+sortie = sys.argv[1] if len(sys.argv) > 1 else None
+def api(chemin, methode="GET", corps=None):
+    r = urllib.request.Request(f"{CRM}/api/{chemin}", method=methode, data=json.dumps(corps).encode() if corps is not None else None, headers={"Origin": CRM})
+    try: x = urllib.request.urlopen(r); return x.status, json.loads(x.read())
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+echecs = 0
+def verifie(nom, ok):
+    global echecs
+    print("ok " if ok else "ÉCHEC", nom); echecs += not ok
+chercher = lambda **q: api("registre?" + urllib.parse.urlencode(q))
+crees = []
+with sync_playwright() as pw:
+    nav = pw.chromium.launch()
+    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(15000); erreurs = []
+    pg.on("pageerror", lambda e: erreurs.append(str(e)))
+    photo = lambda n, entier=False: sortie and pg.screenshot(path=f"{sortie}/{n}.png", full_page=entier)
+    large = lambda: not pg.evaluate("document.documentElement.scrollWidth > innerWidth")
+    try:
+        for v in ["sainte geneviève des bois 91700", "91700"]:
+            s, r = chercher(ville=v, rayon=10, page=1); verifie(f"« {v} » trouvée", s == 200 and r["centre"]["code"] == "91549" and len(r["fiches"]) > 5)
+        verifie("ville inconnue, distance ou page fausse", [chercher(ville="zzzzzz", rayon=10, page=1)[0], chercher(ville="Metz", rayon=7, page=1)[0], chercher(ville="Metz", rayon=10, page=0)[0], chercher(ville="", rayon=10, page=1)[0]] == [404, 400, 400, 400])
+        pg.goto(CRM + "/#/chercher"); pg.click("button:text-is('Chercher')"); pg.wait_for_selector("label.trouve"); pg.wait_for_selector("text=autour de Sainte-Geneviève-des-Bois (Essonne)")
+        cases = pg.locator("label.trouve"); avant = cases.count(); noms = [cases.nth(i).locator(".fiche-nom").inner_text() for i in range(3)]
+        for i in range(3): cases.nth(i).click()
+        verifie("bouton d'ajout groupé", "Ajouter 3 plombiers" in pg.locator(".barre").inner_text()); photo("r1-recherche")
+        verifie("rien ne dépasse", large())
+        pg.click(".barre button"); pg.wait_for_selector("text=3 plombiers ajoutés"); photo("r2-ajoutes")
+        crees = [p for p in api("prospects")[1] if p["entreprise"] in noms]
+        verifie("3 fiches créées, à vérifier", len(crees) == 3 and all(p["statut"] == "a_verifier" and p["siret"] and p["source"] == "Registre des entreprises" and not p["site_verifie"] for p in crees))
+        pg.click("text=Voir plus de plombiers"); cases.nth(avant).wait_for(); verifie("page suivante", True)
+        pg.reload(); pg.click("button:text-is('Chercher')"); pg.wait_for_selector("text=Déjà ajouté"); verifie("déjà ajoutés signalés", pg.locator("text=Déjà ajouté").count() >= 3)
+        a, b, c = crees
+        pg.goto(CRM + "/#/p/" + a["id"]); pg.wait_for_selector(".verification"); photo("r3-verifier", True)
+        verifie("message caché avant vérification", pg.locator("#message").count() == 0 and large())
+        verifie("lien Google", pg.locator(".verification a").get_attribute("href").startswith("https://www.google.com/search?q="))
+        pg.fill(".verification [name=telephone]", "06 39"); pg.click("text=Pas de site, enregistrer"); pg.wait_for_selector("text=Numéro incomplet"); verifie("numéro faux refusé", True)
+        pg.fill(".verification [name=telephone]", "06 39 98 77 66"); pg.click("text=Pas de site, enregistrer"); pg.wait_for_selector("#message")
+        p = api("prospects/" + a["id"])[1]; verifie("vérifié : message prêt", p["statut"] == "demo_generee" and p["site_verifie"] == 1 and p["telephone"] == "+33639987766" and p["lien"] in pg.input_value("#message"))
+        pg.goto(CRM + "/#/p/" + b["id"]); pg.click("text=A déjà un site"); pg.wait_for_selector("text=Classé perdu"); verifie("a déjà un site : perdu", api("prospects/" + b["id"])[1]["statut"] == "perdu")
+        api("prospects/" + c["id"], "PATCH", {"statut": "ne_plus"}); api("prospects/" + c["id"], "DELETE")
+        r = chercher(ville="91700", rayon=10, page=1)[1]; etats = {f["siret"]: f["etat"] for f in r["fiches"]}
+        verifie("opposition gardée après suppression", etats.get(c["siret"], "refus") == "refus" and api("prospects", "POST", {"entreprise": "X", "ville": "Y", "source": "Rencontre", "siret": c["siret"]})[0] == 409)
+        verifie("même SIRET refusé", api("prospects", "POST", {"entreprise": "X", "ville": "Y", "source": "Rencontre", "siret": a["siret"], "forcer": True})[0] == 409)
+        pg.goto(CRM + "/#/chercher"); pg.fill("[name=ville]", "zzzzzz"); pg.click("button:text-is('Chercher')"); pg.wait_for_selector("text=Ville introuvable"); verifie("ville introuvable expliquée", True)
+        for l in (320, 360): pg.set_viewport_size({"width": l, "height": 740}); verifie(f"rien ne dépasse à {l} px", large())
+        o = nav.new_page(viewport={"width": 1440, "height": 900}); o.goto(CRM + "/#/chercher"); o.click("button:text-is('Chercher')"); o.wait_for_selector(".trouve"); o.wait_for_timeout(1500); o.locator("label.trouve").first.click()
+        if sortie: o.screenshot(path=f"{sortie}/r4-ordi.png")
+        verifie("aucune erreur", not erreurs); erreurs and print(erreurs)
+    finally:
+        for p in crees: api("prospects/" + p["id"], "DELETE")
+        nav.close()
+print("Échecs :", echecs); sys.exit(bool(echecs))

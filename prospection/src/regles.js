@@ -83,6 +83,7 @@ export function verifier(d, creation) {
   if (d.activite !== undefined) ACTIVITES.includes(d.activite) ? champs.activite = d.activite : erreurs.activite = "Activité inconnue.";
   if (d.source !== undefined) SOURCES.includes(d.source) ? champs.source = d.source : erreurs.source = "À choisir.";
   if (d.statut !== undefined) Object.hasOwn(STATUTS, d.statut) ? champs.statut = d.statut : erreurs.statut = "Statut inconnu.";
+  if (d.siret !== undefined) /^(\d{14})?$/.test(d.siret) ? champs.siret = d.siret : erreurs.siret = "Numéro inconnu.";
   if (d.site_verifie !== undefined) champs.site_verifie = d.site_verifie ? 1 : 0;
   for (const cle of ["entreprise", "ville"])
     if ((creation || d[cle] !== undefined) && !champs[cle] && !erreurs[cle]) erreurs[cle] = "À remplir.";

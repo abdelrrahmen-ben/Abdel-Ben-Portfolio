@@ -3,7 +3,8 @@
    - Demo : ce que la démo plomberie peut demander, et rien d'autre. Elle n'a pas accès à la base. */
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
-import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, verifier } from "./regles.js";
+import { chercher } from "./registre.js";
+import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, norme, verifier } from "./regles.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -38,8 +39,8 @@ async function reglages(base) {
 }
 
 // shortcut: une empreinte de téléphone peut être retrouvée par essais, ajouter une clé secrète si la base est partagée un jour.
-async function empreintes({ telephone, email, google_place_id }) {
-  const valeurs = [telephone, email, google_place_id].filter(Boolean);
+async function empreintes({ telephone, email, google_place_id, siret }) {
+  const valeurs = [telephone, email, google_place_id, siret].filter(Boolean);
   return Promise.all(valeurs.map(async (v) =>
     [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].map((o) => o.toString(16).padStart(2, "0")).join("")));
 }
@@ -49,11 +50,11 @@ async function oppose(base, fiche) {
   return !!(await base.prepare(`SELECT 1 FROM oppositions WHERE empreinte IN (${e.map(() => "?")})`).bind(...e).first());
 }
 
-// Même téléphone, email ou fiche Google : doublon certain. Même nom dans la même ville : probable, on peut forcer.
+// Même téléphone, email, fiche Google ou numéro au registre : doublon certain. Même nom dans la même ville : probable, on peut forcer.
 async function doublon(base, f, sauf = "") {
   const certain = await base.prepare(`SELECT id, entreprise, ville FROM prospects WHERE id <> ?1
-    AND ((?2 <> '' AND telephone = ?2) OR (?3 <> '' AND email = ?3) OR (?4 <> '' AND google_place_id = ?4))`)
-    .bind(sauf, f.telephone || "", f.email || "", f.google_place_id || "").first();
+    AND ((?2 <> '' AND telephone = ?2) OR (?3 <> '' AND email = ?3) OR (?4 <> '' AND google_place_id = ?4) OR (?5 <> '' AND siret = ?5))`)
+    .bind(sauf, f.telephone || "", f.email || "", f.google_place_id || "", f.siret || "").first();
   if (certain) return { ...certain, certain: true };
   const probable = await base.prepare("SELECT id, entreprise, ville FROM prospects WHERE id <> ? AND nom_norme = ? AND ville_norme = ?")
     .bind(sauf, f.nom_norme, f.ville_norme).first();
@@ -74,7 +75,7 @@ async function creer(base, d) {
   const double = await doublon(base, champs);
   if (double && (double.certain || !d.forcer)) return erreur(409, `Déjà dans vos prospects : ${double.entreprise} (${double.ville}).`, { doublon: double });
   const le = maintenant();
-  const fiche = { ...champs, id: crypto.randomUUID(), statut: "demo_generee", demo_code: code(), cree_le: le, modifie_le: le };
+  const fiche = { ...champs, id: crypto.randomUUID(), statut: champs.siret ? "a_verifier" : "demo_generee", demo_code: code(), cree_le: le, modifie_le: le };
   const cles = Object.keys(fiche); // noms de colonnes fixés par verifier(), jamais par la requête
   await base.prepare(`INSERT INTO prospects (${cles}) VALUES (${cles.map(() => "?")})`).bind(...Object.values(fiche)).run();
   return reponse(201, presenter(await lire(base, fiche.id)));
@@ -95,6 +96,7 @@ async function modifier(base, p, d) {
   }
   if (champs.statut === "message_envoye" && !p.message_envoye_le) return erreur(409, "Utilisez le bouton « C'est envoyé » : il compte dans votre limite du jour.");
   if (arret) champs.demo_active = 0;
+  if (champs.site_verifie && p.statut === "a_verifier" && !champs.statut) champs.statut = "demo_generee";
   champs.modifie_le = maintenant();
   const cles = Object.keys(champs);
   const ordres = [base.prepare(`UPDATE prospects SET ${cles.map((c) => `${c} = ?`)} WHERE id = ?`).bind(...Object.values(champs), p.id)];
@@ -159,6 +161,28 @@ async function exporter(base) {
   return new Response("\uFEFF" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="prospects-${jourParis(Date.now())}.csv"` } });
 }
 
+/* Plombiers du registre autour d'une ville. « etat » signale ceux déjà ajoutés ou à ne plus contacter. */
+async function registre(base, q) {
+  const ville = (q.get("ville") || "").trim(), code = q.get("code") || "", rayon = Number(q.get("rayon")), page = Number(q.get("page"));
+  if (!/^(\w{5})?$/.test(code) || (!code && (ville.length < 2 || ville.length > 80))) return erreur(400, "Indiquez une ville ou un code postal.");
+  if (![5, 10, 20, 30, 50].includes(rayon) || !Number.isInteger(page) || page < 1 || page > 400) return erreur(400, "Recherche impossible.");
+  let r;
+  try { r = await chercher({ ville, code, rayon, page }); } catch (e) { if (e.visible) return erreur(502, e.message); throw e; }
+  if (!r.centre) return erreur(404, "Ville introuvable. Vérifiez l'orthographe, ou essayez le code postal.");
+  if (r.fiches.length) {
+    const nom = (f) => `${norme(f.entreprise)}|${norme(f.ville)}`, liste = (t) => t.map(() => "?");
+    const hachees = await Promise.all(r.fiches.map(async (f) => (await empreintes(f))[0]));
+    const [connus, refus] = await base.batch([
+      base.prepare(`SELECT siret, nom_norme || '|' || ville_norme AS nom FROM prospects WHERE siret IN (${liste(r.fiches)}) OR nom_norme || '|' || ville_norme IN (${liste(r.fiches)})`)
+        .bind(...r.fiches.map((f) => f.siret), ...r.fiches.map(nom)),
+      base.prepare(`SELECT empreinte FROM oppositions WHERE empreinte IN (${liste(hachees)})`).bind(...hachees),
+    ]);
+    const deja = new Set(connus.results.flatMap((c) => [c.siret, c.nom])), non = new Set(refus.results.map((x) => x.empreinte));
+    r.fiches.forEach((f, i) => { f.etat = non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(nom(f)) ? "ajoute" : ""; });
+  }
+  return reponse(200, r);
+}
+
 async function api(requete, env, chemin) {
   const base = env.BASE, m = requete.method;
   let d = {};
@@ -174,6 +198,7 @@ async function api(requete, env, chemin) {
   }
   if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
+  if (chemin === "registre" && m === "GET") return registre(base, new URL(requete.url).searchParams);
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {
     const { results } = await base.prepare(`${FICHE} ORDER BY p.modifie_le DESC`).all();

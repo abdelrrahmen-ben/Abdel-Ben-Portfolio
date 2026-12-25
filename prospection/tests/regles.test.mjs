@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { celluleCsv, jourParis, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
 import { ecrire, estFixe, liensEnvoi, lisible } from "../public/message.js";
 import { autorise, connexion } from "../src/acces.js";
+import { casse, fiche } from "../src/registre.js";
 
 test("téléphone", () => {
   for (const t of ["06 12 34 56 78", "0612345678", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6.12.34.56.78"]) assert.equal(telephone(t), "+33612345678");
@@ -56,4 +57,17 @@ test("connexion : seul le bon mot de passe ouvre, et la session ne se falsifie p
   assert.equal((await essai("un-long-mot-de-passe", env, "https://pirate")).status, 403);
   assert.equal((await essai("court", { ...env, MOT_DE_PASSE: "court" })).status, 503);
   assert.equal((await essai("un-long-mot-de-passe", { ...env, ESSAIS: { limit: async () => ({ success: false }) } })).status, 429);
+});
+test("registre : noms lisibles, fermés et refus écartés", () => {
+  for (const [a, b] of [["MLS PLOMBERIE DE L'EST", "MLS Plomberie de l'Est"], ["SOS FUITE D'EAU - ENERGIA", "SOS Fuite d'Eau - Energia"], ["N.C.H. ET ASSOCIES", "N.C.H. et Associes"], ["LES GAZ ET CIE", "Les Gaz et CIE"], ["FABRICE MARTEL", "Fabrice Martel"], ["DEBOUCHAGE 7", "Debouchage 7"]]) assert.equal(casse(a, true), b);
+  assert.equal(casse("GEX"), "Gex");
+  assert.equal(casse("VILLEFRANCHE-SUR-SAONE"), "Villefranche-sur-Saone");
+  const e = { siret: "12345678901234", etat_administratif: "A", statut_diffusion_etablissement: "O", activite_principale: "43.22A", libelle_commune: "LYON", code_postal: "69003", adresse: "19 RUE DE L'ABONDANCE 69003 LYON" };
+  const r = { nom_complet: "DUPONT PLOMBERIE (DP)", etat_administratif: "A", statut_diffusion: "O", opposition_diffusion_commerciale: false, matching_etablissements: [{ ...e, siret: "1", etat_administratif: "F" }, e] };
+  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance" });
+  assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, liste_enseignes: ["CHEZ MARIO"] }] }).entreprise, "Chez Mario");
+  assert.equal(fiche({ ...r, opposition_diffusion_commerciale: true }), null);
+  assert.equal(fiche({ ...r, statut_diffusion: "P" }), null);
+  assert.equal(fiche({ ...r, etat_administratif: "C" }), null);
+  assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, etat_administratif: "F" }] }), null);
 });
