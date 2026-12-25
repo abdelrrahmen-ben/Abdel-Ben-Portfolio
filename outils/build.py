@@ -370,7 +370,7 @@ def formulaire():
 </div>
 <aside class="devis-droite" aria-label="Estimation et contact">
 <div class="carte estimation" aria-live="polite">
-<p id="estimation-texte" class="estimation-texte">Estimation : {euros(cr["prix"])}, formule mensuelle à choisir</p>
+<p id="estimation-texte" class="estimation-texte">Estimation : à partir de {euros(cr["prix"])}, formule mensuelle à choisir</p>
 <p class="petit">Estimation indicative. Je vous envoie un devis détaillé par email.</p>
 </div>
 <div class="parler">
@@ -518,7 +518,7 @@ def fin_page(demo=False, jsonld=None):
 
 def page_accueil():
     description = (f"{S['nom']}, {S['metier'].lower()} : sites vitrines pour artisans, livrés sous {O['creation']['delai']}. "
-                   f"Dès {euros(O['creation']['prix'])}, puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
+                   f"Dès {euros(O['creation']['prix'])}, puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Toute la France.")
     jsonld = {
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
@@ -708,7 +708,7 @@ def page_cgv():
 <h2>3. Prix</h2>
 <p>Prix nets : {e(O["tva"])}.</p>
 <ul>
-<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette ; au-delà, {euros(cr["retourEnPlus"])} par retour supplémentaire.</li>
+<li><b>{e(cr["nom"])}</b> : à partir de {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette ; au-delà, {euros(cr["retourEnPlus"])} par retour supplémentaire.</li>
 {formules}
 <li><b>Modifications en plus</b> : {euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois ; au-delà, sur devis.</li>
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>

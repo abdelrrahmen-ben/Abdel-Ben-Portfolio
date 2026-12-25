@@ -46,7 +46,7 @@ const SITE = {
     "tva": "TVA non applicable, art. 293 B du CGI",
     "creation": {
       "nom": "Création du site vitrine",
-      "prix": 990,
+      "prix": 1497,
       "mention": "",
       "pagesIncluses": 5,
       "retours": 2,
@@ -376,7 +376,7 @@ const SITE = {
     const formule = O.formules.find((f) => f.id === valeur("formule"));
     const enPlus = pages === "plus" ? 1 : 0;
     const prix = O.creation.prix + enPlus * O.pageEnPlus.prix;
-    const debutTexte = (enPlus ? "à partir de " : "") + euros(prix);
+    const debutTexte = "à partir de " + euros(prix);
     if (!formule) return "Estimation : " + debutTexte + ", formule mensuelle à choisir";
     const mois = formule.prixMois + enPlus * O.pageEnPlus.prixMois;
     return "Estimation : " + debutTexte + " + " + euros(mois) + " par mois";
