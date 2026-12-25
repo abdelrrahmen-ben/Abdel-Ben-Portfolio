@@ -6,12 +6,12 @@ dites « on commence la liste » à Claude. Claude vérifie chaque étape en lig
 
 ## A. Recevoir les demandes et les emails (le plus urgent)
 
-Aujourd'hui, **contact@abdelben.fr ne reçoit rien** et **le formulaire n'envoie rien**.
+Fait le 25/12/2026 : contact@abdelben.fr reçoit les emails et le formulaire envoie les demandes.
 
-- [ ] **1. Email Routing** (Cloudflare) : faire suivre contact@abdelben.fr vers votre boîte personnelle. Environ 5 min.
-- [ ] **2. Email Sending** (Cloudflare) : autoriser abdelben.fr à envoyer les demandes du formulaire. Environ 2 min, puis jusqu'à 15 min d'attente.
-- [ ] **3. Mise en ligne du programme du formulaire** (Terminal) : vous vous connectez à Cloudflare et vous tapez votre adresse quand c'est demandé. Claude lance les commandes. Environ 5 min.
-- [ ] **4. Dire à Claude le fournisseur de votre boîte** (Gmail, Outlook…), sans l'adresse : pour compléter la page de confidentialité.
+- [x] **1. Email Routing** (Cloudflare) : faire suivre contact@abdelben.fr vers votre boîte personnelle. Environ 5 min.
+- [x] **2. Email Sending** : pas nécessaire, l'étape 1 suffit pour s'envoyer les demandes à soi-même (test reçu le 25/12/2026).
+- [x] **3. Mise en ligne du programme du formulaire** (Terminal) : vous vous connectez à Cloudflare et vous tapez votre adresse quand c'est demandé. Claude lance les commandes. Environ 5 min.
+- [x] **4. Dire à Claude le fournisseur de votre boîte** (Gmail, Outlook…), sans l'adresse : pour compléter la page de confidentialité.
 
 Ensuite, Claude branche le formulaire, fait un vrai test d'envoi et complète la page de confidentialité.
 Le détail des clics est dans `worker-devis/LISEZ-MOI.md`.

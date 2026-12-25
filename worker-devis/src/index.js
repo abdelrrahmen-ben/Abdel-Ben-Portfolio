@@ -22,7 +22,8 @@ const propre = (valeur, max, multiligne = false) => {
   let t = valeur.replace(multiligne ? /[\u0000-\u0009\u000B-\u001F\u007F]/g : /[\u0000-\u001F\u007F]/g, " ");
   t = multiligne ? t.replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n") : t.replace(/\s+/g, " ");
   t = t.trim();
-  return t.length > max ? "" : t;
+  if (t.length <= max) return t;
+  return multiligne ? t.slice(0, max) + " […]" : ""; // un long projet est coupé, jamais effacé
 };
 
 export default {

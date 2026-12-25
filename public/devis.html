@@ -733,7 +733,7 @@ fieldset { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
   .bouton:active, .bouton:hover { transform: none; }
   .revele { opacity: 1 !important; transform: none !important; }
 }</style>
-<script src="/site.js" integrity="sha384-iNRY/Ra5hSa8+/UCSJuNyqSK0eir5BvX05p+fiu3Als7UwCyALacYDDSZRxN+i6l" defer></script>
+<script src="/site.js" integrity="sha384-AJ7/+q4Z2RBsILM1b8PB6kaTTpQTxrcCV+HOgWIHlgzq/WKvzJ2uF+yNp+VfLqTN" defer></script>
 </head>
 <body class="page-interne">
 <a class="lien-evitement" href="#contenu">Aller au contenu</a>
@@ -755,7 +755,7 @@ fieldset { border: 0; padding: 0; margin: 22px 0 0; min-width: 0; }
 <div class="devis-grille">
 <div class="devis-gauche">
 <noscript><div class="alerte"><p class="alerte-titre">Le formulaire a besoin de JavaScript.</p><p>Écrivez-moi à <a href="mailto:contact@abdelben.fr">contact@abdelben.fr</a> ou appelez-moi : <a href="tel:+33771046189">Téléphone +33 7 71 04 61 89</a>.</p></div></noscript>
-<form id="devis-form" class="carte devis-form" method="post" novalidate aria-labelledby="devis-titre">
+<form id="devis-form" class="carte devis-form" method="post" action="/api/devis" novalidate aria-labelledby="devis-titre">
 <p id="etape-libelle" class="etape-libelle" tabindex="-1">Étape 1 sur 3 : votre projet</p>
 <div id="etape-progression" class="progression" role="progressbar" aria-valuemin="0" aria-valuemax="3" aria-valuenow="1" aria-label="Progression du formulaire"><div id="etape-barre" class="progression-barre"></div></div>
 

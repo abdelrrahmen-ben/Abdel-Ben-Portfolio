@@ -37,7 +37,7 @@ const SITE = {
       "proprieteSite": "Le client devient propriétaire de son site après le paiement complet de la création.",
       "tribunal": "le tribunal de commerce d'Évry"
     },
-    "miseAJour": "19/12/2026",
+    "miseAJour": "25/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
     "hebergeurTelephone": "+1 650 319 8930"
@@ -126,7 +126,7 @@ const SITE = {
     }
   ],
   "formulaire": {
-    "endpoint": "",
+    "endpoint": "/api/devis",
     "delaiMaxMs": 15000,
     "envoiMinimumMs": 3000
   }

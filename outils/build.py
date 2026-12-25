@@ -670,9 +670,9 @@ def page_confidentialite():
 <h2>Caractère obligatoire</h2>
 <p>L'activité, le nombre de pages, la formule, le nom, l'entreprise et un téléphone ou un email sont nécessaires pour vous répondre. La description du projet est facultative.</p>
 <h2>Destinataires</h2>
-<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site et mesure d'audience ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
+<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site et mesure d'audience ({v(L["hebergeurNom"])}) ; envoi par email des demandes du formulaire, sans les enregistrer, et transfert des emails reçus à {e(C["email"])} (Cloudflare, Inc., États-Unis) ; messagerie (Gmail, fourni par Google Ireland Limited, Irlande). Aucune vente ni location de données.</p>
 <h2>Transferts hors de l'Union européenne</h2>
-<p>L'hébergeur peut traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. est certifiée au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
+<p>Cloudflare et Google peuvent traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. et Google LLC sont certifiées au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
 <h2>Fenêtre de démonstration</h2>
 <p>Le bouton « Parcourir la démo » ouvre, dans une fenêtre de ce site, un site de démonstration d'entreprise fictive hébergé à une autre adresse ({demos_txt}). Le site de démonstration est chargé seulement quand vous ouvrez cette fenêtre : votre navigateur contacte alors son hébergeur (adresse IP, page demandée). Le lien « Ouvrir dans un nouvel onglet » vous fait quitter ce site.</p>
 <h2>Cookies et traceurs</h2>
