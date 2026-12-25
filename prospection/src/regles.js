@@ -85,6 +85,7 @@ export function verifier(d, creation) {
   if (champs.lien_google && !/^https:\/\/([a-z0-9-]+\.)*(google\.(com|fr)|goo\.gl)\//i.test(champs.lien_google)) erreurs.lien_google = "Collez un lien Google Maps.";
   if (d.services !== undefined) {
     if (!Array.isArray(d.services) || d.services.some((s) => !Object.hasOwn(SERVICES, s))) erreurs.services = "Service inconnu.";
+    else if (!d.services.length) erreurs.services = "Cochez au moins un service."; // vide en base veut dire « tous »
     else champs.services = d.services.length === Object.keys(SERVICES).length ? "" : d.services.join(",");
   }
   if (d.activite !== undefined) ACTIVITES.includes(d.activite) ? champs.activite = d.activite : erreurs.activite = "Activité inconnue.";

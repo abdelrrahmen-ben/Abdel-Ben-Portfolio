@@ -115,6 +115,9 @@ function champ(nom, titre, props = {}, aide) {
 function selection(nom, titre, options, valeur) {
   return el("div", { className: "champ" }, el("label", { htmlFor: "c-" + nom }, titre), choix(options, valeur, { id: "c-" + nom, name: nom, "aria-describedby": "e-" + nom }), el("p", { className: "erreur", id: "e-" + nom }));
 }
+const casesServices = (p) => el("fieldset", {}, el("legend", {}, "Services montrés sur la démo"),
+  Object.entries(ctx.services).map(([id, nom]) => el("label", { className: "case" }, el("input", { type: "checkbox", name: "services", value: id, checked: !p || p.services.includes(id) }), nom)),
+  el("p", { className: "erreur", id: "e-services" }));
 function montrerErreurs(form, champs) {
   form.querySelectorAll(".erreur").forEach((e) => (e.textContent = ""));
   form.querySelectorAll("[aria-invalid]").forEach((e) => e.removeAttribute("aria-invalid"));
@@ -146,8 +149,7 @@ function formulaireFiche(p, envoyer, texteBouton) {
       champ("adresse", "Adresse", { value: v("adresse"), autocomplete: "off" }),
       champ("cp", "Code postal", { value: v("cp"), inputMode: "numeric", autocomplete: "off" }),
       selection("activite", "Activité", memes(ctx.activites), v("activite") || ctx.activites[0]),
-      el("fieldset", {}, el("legend", {}, "Services montrés sur la démo"),
-        Object.entries(ctx.services).map(([id, nom]) => el("label", { className: "case" }, el("input", { type: "checkbox", name: "services", value: id, checked: !p || p.services.includes(id) }), nom))),
+      casesServices(p),
       champ("lien_google", "Lien de la fiche Google Maps", { value: v("lien_google"), type: "url", autocomplete: "off" }),
       champ("infos", "Informations sur l'entreprise", { value: v("infos"), zone: true, rows: 3 })),
     alerte, bouton);
@@ -211,7 +213,7 @@ async function chercher() {
   }
   const ligne = (f) => {
     const nom = [el("span", { className: "fiche-nom" }, f.entreprise), el("span", { className: "doux" }, `${f.adresse}, ${f.cp} ${f.ville}`),
-      f.telephone && el("span", {}, `${lisible(f.telephone)}${f.portable ? ", portable" : ", fixe"}`), f.site === undefined && !f.etat && el("span", { className: "doux" }, "Site non vérifié, à contrôler vous-même")];
+      el("span", { className: "doux" }, f.activite), f.telephone && el("span", {}, `${lisible(f.telephone)}${f.portable ? ", portable" : ", fixe"}`), f.site === undefined && !f.etat && el("span", { className: "doux" }, "Site non vérifié, à contrôler vous-même")];
     const carte = el("a", { className: "carte", href: lienCarte(f), target: "_blank", rel: "noopener noreferrer", "aria-label": `Voir ${f.entreprise} sur Google Maps` }, "Voir sur Google Maps");
     if (f.etat) return el("li", {}, el("div", { className: "trouve" }, nom, el("span", { className: "statut" }, f.etat === "refus" ? "Ne plus contacter" : "Déjà ajouté")), carte);
     const li = el("li", {}, el("label", { className: "trouve" }, el("input", { type: "checkbox", onchange: compter }), nom), carte);
@@ -282,7 +284,7 @@ async function chercher() {
     try { await charger(true); } finally { bouton.disabled = false; }
   } }, el("label", {}, "Ville ou code postal", ville), el("label", {}, "Distance", rayon), el("label", {}, "Type de plombiers", type), bouton);
   page.replaceChildren(el("h1", {}, "Chercher des plombiers"),
-    el("p", { className: "doux" }, "Entreprises ouvertes, sans faillite connue, et qui acceptent la prospection. L'outil cherche leur site et écarte celles qui en ont un. Google Maps reste à regarder vous-même avant d'ajouter."),
+    el("p", { className: "doux" }, "Seulement des plombiers, d'après leur code officiel et leur nom. Entreprises ouvertes, sans faillite connue, et qui acceptent la prospection. L'outil cherche leur site et écarte celles qui en ont un. Google Maps reste à regarder vous-même avant d'ajouter."),
     form, compte, autres, zone, suite, ecartes, barre);
 }
 
@@ -376,16 +378,18 @@ function afficherFiche(p, texteSaisi) {
   const verification = aVerifier && el("form", { className: "verification", noValidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
-    try { await maj("", "PATCH", { telephone: f.elements.telephone.value, site_verifie: true }, "Vérifié : le message est prêt"); }
+    try { await maj("", "PATCH", { telephone: f.elements.telephone.value, activite: f.elements.activite.value, services: new FormData(f).getAll("services"), site_verifie: true }, "Vérifié : le message est prêt"); }
     catch (err) { montrerErreurs(f, err.champs); dire(err.message, true); }
   } }, el("h2", {}, "À vérifier avant d'écrire"),
-    el("p", {}, "Vérifiez qu'elle travaille toujours et qu'elle n'a pas de site, puis contrôlez son numéro."),
+    el("p", {}, "Ouvrez sa fiche Google Maps. Elle est bien plombier, ouverte et sans site ? Lisez ses avis, puis cochez seulement ce qu'elle fait."),
     siteVu,
     el("div", { className: "actions" }, el("a", { className: "bouton", href: lienCarte(p), target: "_blank", rel: "noopener noreferrer" }, "Voir sur Google Maps"),
     el("a", { className: "bouton", href: "https://www.google.com/search?" + new URLSearchParams({ q: `${p.entreprise} plombier ${p.ville}` }), target: "_blank", rel: "noopener noreferrer" }, "Chercher sur Google")),
+    selection("activite", "Activité", memes(ctx.activites), p.activite), casesServices(p),
+    el("p", { className: "doux" }, "Cases préparées d'après ses certifications et son nom. Fuite, salle de bain et débouchage sont supposés : décochez-les si besoin."),
     numeroVu,
-    el("div", { className: "actions" }, el("button", { className: "bouton plein", type: "submit" }, "Pas de site, enregistrer"),
-      el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "perdu" }, "Classé perdu")) }, "Fermée ou a déjà un site")));
+    el("div", { className: "actions" }, el("button", { className: "bouton plein", type: "submit" }, "C'est vérifié, enregistrer"),
+      el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "perdu" }, "Classé perdu")) }, "Pas plombier, fermée ou a un site")));
 
   /* Notes */
   const notes = el("textarea", { id: "notes", rows: 4, value: p.notes });

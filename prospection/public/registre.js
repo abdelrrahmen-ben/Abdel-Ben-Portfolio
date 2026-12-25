@@ -17,15 +17,31 @@ export const casse = (t, sigles) => t.replace(/[\p{L}\d]+/gu, (mot, i) => {
   return m[0].toUpperCase() + m.slice(1);
 });
 
+/* Plombier ou pas : « plomb » dans le nom suffit. Sinon il faut le code officiel de la plomberie (43.22A, le 43.22B est
+   chauffage et climatisation), et rien dans le nom ni les certifications qui annonce un autre métier. */
+const AUTRE_NOM = /clim|\bpac\b|pompes? [àa] chaleur|[ée]nerg|solaire|photovolt|r[ée]nov|b[âa]timent|habitat|isolation/i;
+const AUTRE_DOMAINE = /isolation|photovolt|solaire|fen[êe]tre|toiture|projet complet/i;
+export const plombier = (nom, code, domaines = []) => /plomb/i.test(nom) || (code === "43.22A" && !AUTRE_NOM.test(nom) && !domaines.some((d) => AUTRE_DOMAINE.test(d)));
+
+/* Ce qu'on coche au départ : la plomberie courante. Le reste demande une preuve, certification ou nom de l'entreprise. */
+export function metier(nom, domaines = []) {
+  const chaudiere = domaines.some((d) => /chaudi/i.test(d)) || /chaudi/i.test(nom);
+  return {
+    activite: chaudiere || /chauffag/i.test(nom) || domaines.some((d) => /chauffage/i.test(d)) ? "Plombier chauffagiste" : "Plombier",
+    services: ["fuite", chaudiere && "chaudiere", chaudiere && /entretien|maintenance/i.test(nom) && "entretien", "salle-de-bain", "debouchage", /recherche.*fuite/i.test(nom) && "recherche-de-fuite"].filter(Boolean),
+  };
+}
+
 /* Une entreprise du registre → une fiche, ou null si elle est fermée, sans salarié, ou si elle refuse la diffusion ou la prospection. */
 export function fiche(r) {
   if (r.etat_administratif !== "A" || r.statut_diffusion !== "O" || r.opposition_diffusion_commerciale) return null;
   const e = (r.matching_etablissements || []).find((x) => x.etat_administratif === "A" && x.statut_diffusion_etablissement === "O" && x.activite_principale === "43.22A" && x.caractere_employeur === "O");
   if (!e || !e.libelle_commune) return null;
   const nom = e.liste_enseignes?.[0] || e.nom_commercial || r.nom_complet.replace(/ \(.*\)$/, "");
+  if (!plombier(`${nom} ${r.nom_complet}`, e.activite_principale)) return null;
   return {
     siret: e.siret, entreprise: casse(nom, true).slice(0, 120), ville: casse(e.libelle_commune).slice(0, 80), cp: e.code_postal || "",
-    adresse: casse((e.adresse || "").replace(/ \d{5} .*$/, "")).slice(0, 160),
+    adresse: casse((e.adresse || "").replace(/ \d{5} .*$/, "")).slice(0, 160), ...metier(`${nom} ${r.nom_complet}`),
   };
 }
 
@@ -97,29 +113,33 @@ export async function localiser({ ville, code }) {
 
 /* Plombiers certifiés, avec téléphone et sans site déclaré : tous d'un coup, portables d'abord, « site probable » à la fin. */
 export async function certifies(centre, rayon) {
-  const parSiren = new Map(), cps = new Set();
+  const parSiren = new Map(), domaines = new Map(), cps = new Set();
   let url = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?" + new URLSearchParams({
     size: 5000, geo_distance: `${centre.centre.join()},${rayon * 1000}`, select: "siret,nom_entreprise,adresse,code_postal,commune,telephone,email,site_internet,domaine" });
   while (url) {
     const d = await lire(url);
     for (const l of d.results) {
+      const cle = (l.siret || "").slice(0, 9);
+      domaines.set(cle, [...(domaines.get(cle) || []), l.domaine || ""]);
       if (!/chauff|chaudi|pompe|eau/i.test(l.domaine || "")) continue;
-      const f = certifiee(l), s = (l.siret || "").slice(0, 9);
+      const f = certifiee(l), s = cle;
       if (!f) parSiren.set(s, null); // un site déclaré sur une seule certification suffit à l'écarter
       else if (!parSiren.has(s)) parSiren.set(s, f);
       if (f) cps.add(f.cp);
     }
     url = d.next?.startsWith("https://data.ademe.fr/") ? d.next : "";
   }
-  const permis = new Set(), codes = [...cps].filter((c) => /^\d{5}$/.test(c));
+  const permis = new Map(), codes = [...cps].filter((c) => /^\d{5}$/.test(c));
   for (let i = 0; i < codes.length; i += 40)
     for (let page = 1, total = 1; page <= total; page++) {
       const d = await lire(REGISTRE + "search?" + new URLSearchParams({ est_rge: true, activite_principale: "43.22A,43.22B", etat_administratif: "A", code_postal: codes.slice(i, i + 40), per_page: 25, page, minimal: true }));
       total = d.total_pages;
-      for (const r of d.results) if (r.statut_diffusion === "O" && !r.opposition_diffusion_commerciale) permis.add(r.siren);
+      for (const r of d.results) if (r.statut_diffusion === "O" && !r.opposition_diffusion_commerciale) permis.set(r.siren, r);
     }
   const ordre = (f) => f.siteProbable * 2 + !f.portable;
-  return (await saines([...parSiren].filter(([s, f]) => f && permis.has(s)).map(([, f]) => f))).sort((a, b) => ordre(a) - ordre(b));
+  const retenues = [...parSiren].filter(([s, f]) => f && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
+    .map(([s, f]) => ({ ...f, ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
+  return (await saines(retenues)).sort((a, b) => ordre(a) - ordre(b));
 }
 
 /* Autres plombiers du registre, avec au moins un salarié : { fiches, suite }, 25 entreprises lues par page. */

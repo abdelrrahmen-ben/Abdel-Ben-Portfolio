@@ -69,6 +69,9 @@ Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plu
 ## Recherche de plombiers
 
 Sources publiques, gratuites et sans clé, interrogées directement par votre navigateur :
+Seuls les plombiers sont gardés : « plomb » dans le nom, ou code officiel 43.22A sans signe d'un autre métier (climatisation, énergie, rénovation, isolation).
+Les services sont cochés d'après les certifications et le nom. Les avis Google ne sont pas lus par l'outil : à regarder soi-même sur la fiche.
+
 - **Liste des artisans RGE** (ADEME) : entreprises certifiées, avec téléphone. C'est le choix conseillé.
 - **Registre des entreprises** : écarte celles qui sont fermées ou qui refusent la prospection. Sert aussi pour « Autres, avec salariés », sans téléphone.
 - **Bodacc** : écarte les liquidations, redressements et radiations.

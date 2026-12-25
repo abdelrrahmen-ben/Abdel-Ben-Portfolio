@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
 import { aFaire, ecrire, estFixe, etape, variante, liensEnvoi, lisible } from "../public/message.js";
 import { autorise, connexion } from "../src/acces.js";
-import { casse, certifiee, fiche, horsBodacc } from "../public/registre.js";
+import { casse, certifiee, fiche, metier, plombier, horsBodacc } from "../public/registre.js";
 
 test("téléphone", () => {
   for (const t of ["06 12 34 56 78", "0612345678", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6.12.34.56.78"]) assert.equal(telephone(t), "+33612345678");
@@ -65,12 +65,22 @@ test("registre : noms lisibles, fermés et refus écartés", () => {
   assert.equal(casse("VILLEFRANCHE-SUR-SAONE"), "Villefranche-sur-Saone");
   const e = { siret: "12345678901234", etat_administratif: "A", statut_diffusion_etablissement: "O", activite_principale: "43.22A", caractere_employeur: "O", libelle_commune: "LYON", code_postal: "69003", adresse: "19 RUE DE L'ABONDANCE 69003 LYON" };
   const r = { nom_complet: "DUPONT PLOMBERIE (DP)", etat_administratif: "A", statut_diffusion: "O", opposition_diffusion_commerciale: false, matching_etablissements: [{ ...e, siret: "1", etat_administratif: "F" }, e] };
-  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance" });
+  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance", activite: "Plombier", services: ["fuite", "salle-de-bain", "debouchage"] });
   assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, liste_enseignes: ["CHEZ MARIO"] }] }).entreprise, "Chez Mario");
+  assert.equal(fiche({ ...r, nom_complet: "ECO HABITAT" }), null);
   assert.equal(fiche({ ...r, opposition_diffusion_commerciale: true }), null);
   assert.equal(fiche({ ...r, statut_diffusion: "P" }), null);
   assert.equal(fiche({ ...r, etat_administratif: "C" }), null);
   assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, etat_administratif: "F" }] }), null);
+});
+test("métier : seulement des plombiers, services prouvés", () => {
+  const pac = "Pompe à chaleur : chauffage", gaz = "Chaudière condensation ou micro-cogénération gaz ou fioul";
+  for (const [nom, code, d, oui] of [["NICU INSTAL", "43.22B", [pac], false], ["NICU INSTAL", "43.22A", [pac, "Isolation des murs par l'extérieur"], false], ["IDEAL PAC", "43.22A", [pac], false], ["AIVIA ENERGY", "43.22A", [], false],
+    ["ARTISAN CHAUFFAGE PLOMBERIE ENERGIE PLUS", "43.22B", [pac], true], ["SARL HACQUARD", "43.22A", [gaz], true], ["RUIZ", "43.22A", [pac], true]]) assert.equal(plombier(nom, code, d), oui, nom);
+  assert.deepEqual(metier("SARL HACQUARD", [gaz]), { activite: "Plombier chauffagiste", services: ["fuite", "chaudiere", "salle-de-bain", "debouchage"] });
+  assert.deepEqual(metier("RUIZ", [pac]).services, ["fuite", "salle-de-bain", "debouchage"]);
+  assert.equal(metier("PLOMBERIE LUC").activite, "Plombier");
+  assert.ok(verifier({ services: [] }).erreurs.services);
 });
 test("certifiés : téléphone exigé, sites déclarés écartés", () => {
   const l = { siret: "12345678901234", nom_entreprise: "SANTOS PLOMBERIE", adresse: "1 RUE DU PUITS", code_postal: "91700", commune: "SAINTE-GENEVIEVE-DES-BOIS", telephone: "01 60 00 00 00 / 06 39 98 12 34", email: "a@orange.fr", site_internet: "https://www.qualit-enr.org/entreprises/x" };
