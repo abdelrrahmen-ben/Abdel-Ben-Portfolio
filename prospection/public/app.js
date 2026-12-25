@@ -1,11 +1,11 @@
 import { ecrire, estFixe, liensEnvoi, lisible } from "./message.js";
-import { chercher as lireRegistre } from "./registre.js";
+import { certifies, inscrits, localiser } from "./registre.js";
 
 const page = document.getElementById("page");
 const annonce = document.getElementById("annonce");
 let ctx;          // réglages, listes et compteur du jour
 let filtre = { texte: "", statut: "" };
-let recherche = { ville: "Sainte-Geneviève-des-Bois", rayon: "10" };
+let recherche = { ville: "Sainte-Geneviève-des-Bois", rayon: "10", type: "rge" };
 let rendu = 0;    // ignore la réponse d'une page déjà quittée
 
 /* Crée un élément. Les textes passent toujours par le DOM : une fiche ne peut pas injecter de code. */
@@ -81,6 +81,7 @@ const choix = (options, valeur, props) => {
   s.value = valeur;
   return s;
 };
+const lienCarte = (p) => "https://www.google.com/maps/search/?" + new URLSearchParams({ api: 1, query: `${p.entreprise} ${p.cp} ${p.ville}` });
 const memes = (t) => Object.fromEntries(t.map((x) => [x, x]));
 
 /* ---------- Formulaire (ajout et modification) ---------- */
@@ -164,7 +165,7 @@ async function ajouter() {
   page.querySelector("input").focus();
 }
 
-/* ---------- Recherche dans le registre officiel ---------- */
+/* ---------- Recherche dans les listes officielles ---------- */
 async function chercher() {
   const n = ++rendu;
   ctx ??= await api("contexte");
@@ -175,10 +176,11 @@ async function chercher() {
   const ajout = el("button", { type: "button", className: "bouton plein large", onclick: action(ajouterCoches) });
   const barre = el("div", { className: "barre", hidden: true }, ajout);
   const ville = el("input", { name: "ville", value: recherche.ville, required: true, autocomplete: "off", enterKeyHint: "search" });
-  const rayon = choix({ 5: "5 km", 10: "10 km", 20: "20 km", 30: "30 km", 50: "50 km" }, recherche.rayon, { name: "rayon" });
+  const rayon = choix({ 5: "5 km", 10: "10 km", 20: "20 km", 30: "30 km" }, recherche.rayon, { name: "rayon" });
+  const type = choix({ rge: "Certifiés, avec téléphone (conseillé)", registre: "Autres, avec salariés, sans téléphone" }, recherche.type, { name: "type" });
   const bouton = el("button", { className: "bouton plein large", type: "submit" }, "Chercher");
   const coches = () => [...zone.querySelectorAll("input:checked")];
-  let code = "", pageLue = 0, vus = new Set(), numero = 0;
+  let code = "", lieu, tous = [], pageLue = 0, vus = new Set(), numero = 0;
 
   function compter() {
     const c = coches().length;
@@ -186,46 +188,57 @@ async function chercher() {
     ajout.textContent = "Ajouter " + pluriel(c, "plombier");
   }
   const ligne = (f) => {
-    const nom = [el("span", { className: "fiche-nom" }, f.entreprise), el("span", { className: "doux" }, `${f.adresse}, ${f.cp} ${f.ville}`)];
-    if (f.etat) return el("li", {}, el("div", { className: "trouve" }, nom, el("span", { className: "statut" }, f.etat === "refus" ? "Ne plus contacter" : "Déjà ajouté")));
-    const li = el("li", {}, el("label", { className: "trouve" }, el("input", { type: "checkbox", onchange: compter }), nom));
+    const nom = [el("span", { className: "fiche-nom" }, f.entreprise), el("span", { className: "doux" }, `${f.adresse}, ${f.cp} ${f.ville}`),
+      f.telephone && el("span", {}, `${lisible(f.telephone)}${f.portable ? ", portable" : ", fixe"}`), f.siteProbable && el("span", { className: "doux" }, "A peut-être un site : " + f.email.split("@")[1])];
+    const carte = el("a", { className: "carte", href: lienCarte(f), target: "_blank", rel: "noopener noreferrer", "aria-label": `Voir ${f.entreprise} sur Google Maps` }, "Voir sur Google Maps");
+    if (f.etat) return el("li", {}, el("div", { className: "trouve" }, nom, el("span", { className: "statut" }, f.etat === "refus" ? "Ne plus contacter" : "Déjà ajouté")), carte);
+    const li = el("li", {}, el("label", { className: "trouve" }, el("input", { type: "checkbox", onchange: compter }), nom), carte);
     li.fiche = f;
     return li;
   };
   async function charger(debut) {
     const moi = debut ? ++numero : numero; // une nouvelle recherche annule la précédente
-    if (debut) { pageLue = 0; vus = new Set(); zone.replaceChildren(); autres.replaceChildren(); suite.hidden = true; compter(); }
-    compte.textContent = "Recherche en cours…";
-    let ajoutes = 0, r;
+    const change = () => moi !== numero || n !== rendu;
+    if (debut) { pageLue = 0; tous = []; vus = new Set(); zone.replaceChildren(); autres.replaceChildren(); suite.hidden = true; compter(); }
+    compte.textContent = "Recherche et vérification en cours…";
+    const certifie = recherche.type === "rge";
+    let encore, ajoutes = 0;
     try {
-      // Une page peut ne contenir que des entreprises fermées : on continue, trois pages au plus.
-      for (let i = 0; i < 3 && ajoutes < 10; i++) {
-        r = await lireRegistre({ ...recherche, code, page: pageLue + 1 });
-        const etats = r.fiches.length ? await api("etats", "POST", { fiches: r.fiches.map(({ siret, entreprise, ville }) => ({ siret, entreprise, ville })) }) : [];
-        r.fiches.forEach((f, i) => (f.etat = etats[i]));
-        if (moi !== numero || n !== rendu) return;
-        pageLue++;
-        code = r.centre.code;
+      if (debut) {
+        const l = await localiser({ ville: recherche.ville, code });
+        if (change()) return;
+        lieu = l.centre;
+        if (l.autres.length) autres.replaceChildren(el("span", { className: "doux" }, "Une autre ville ?"), ...l.autres.map((a) =>
+          el("button", { type: "button", className: "bouton", onclick: action(() => { code = a.code; ville.value = recherche.ville = a.nom.replace(/ \(.*/, ""); return charger(true); }) }, a.nom)));
+        if (certifie) tous = await certifies(lieu, recherche.rayon);
+        if (change()) return;
+      }
+      // Une page du registre peut ne contenir que des entreprises écartées : on continue, cinq pages au plus.
+      for (let i = 0; i < 5 && ajoutes < 10; i++) {
+        const r = certifie ? { fiches: tous.slice(pageLue * 25, pageLue * 25 + 25), suite: tous.length > pageLue * 25 + 25 } : await inscrits(lieu, recherche.rayon, pageLue + 1);
         const neuves = r.fiches.filter((f) => !vus.has(f.siret));
-        neuves.forEach((f) => vus.add(f.siret));
+        const etats = neuves.length ? await api("etats", "POST", { fiches: neuves.map(({ siret, entreprise, ville }) => ({ siret, entreprise, ville })) }) : [];
+        if (change()) return;
+        pageLue++;
+        neuves.forEach((f, k) => { f.etat = etats[k]; vus.add(f.siret); });
         zone.append(...neuves.map(ligne));
         ajoutes += neuves.length;
-        if (!r.suite) break;
+        encore = r.suite;
+        if (!encore) break;
       }
-    } catch (e) { if (moi === numero) { compte.textContent = e.message; suite.hidden = !pageLue; } return; }
-    suite.hidden = !r.suite;
-    compte.textContent = `${pluriel(vus.size, "plombier")} autour de ${r.centre.nom}${r.suite ? ", il y en a d'autres" : ""}.`;
-    if (debut) autres.replaceChildren(...(r.autres.length ? [el("span", { className: "doux" }, "Une autre ville ?"),
-      ...r.autres.map((a) => el("button", { type: "button", className: "bouton", onclick: action(() => { code = a.code; ville.value = recherche.ville = a.nom.replace(/ \(.*/, ""); return charger(true); }) }, a.nom))] : []));
+    } catch (e) { if (!change()) { compte.textContent = e.message; suite.hidden = !pageLue; } return; }
+    suite.hidden = !encore;
+    const total = certifie ? tous.length : vus.size;
+    compte.textContent = total ? `${pluriel(total, "plombier")} autour de ${lieu.nom}${!certifie && encore ? ", il y en a d'autres" : ""}.` : `Aucun plombier trouvé autour de ${lieu.nom}. Essayez une distance plus grande.`;
   }
   async function ajouterCoches() {
     const cases = coches(), rates = [];
     let faits = 0;
     for (const c of cases) {
-      const li = c.closest("li"), { etat, ...f } = li.fiche;
+      const li = c.closest("li"), { etat, portable, siteProbable, ...f } = li.fiche;
       ajout.textContent = `Ajout ${faits + rates.length + 1} sur ${cases.length}…`;
-      try { await api("prospects", "POST", { ...f, source: "Registre des entreprises" }); faits++; li.replaceWith(ligne({ ...f, etat: "ajoute" })); }
-      catch (e) { rates.push(e.message); if (!e.doublon && !e.erreur) break; if (e.doublon) li.replaceWith(ligne({ ...f, etat: "ajoute" })); else c.checked = false; }
+      try { await api("prospects", "POST", { ...f, source: f.telephone ? "Liste officielle des artisans RGE" : "Registre des entreprises" }); faits++; li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); }
+      catch (e) { rates.push(e.message); if (!e.doublon && !e.erreur) break; if (e.doublon) li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); else c.checked = false; }
     }
     compter();
     dire(faits ? `${pluriel(faits, "plombier")} ${faits > 1 ? "ajoutés" : "ajouté"}, à vérifier${rates.length ? `. ${rates.length} en échec : ${rates[0]}` : ""}` : rates[0], !!rates.length);
@@ -236,9 +249,9 @@ async function chercher() {
     code = "";
     bouton.disabled = true;
     try { await charger(true); } finally { bouton.disabled = false; }
-  } }, el("label", {}, "Ville ou code postal", ville), el("label", {}, "Distance", rayon), bouton);
+  } }, el("label", {}, "Ville ou code postal", ville), el("label", {}, "Distance", rayon), el("label", {}, "Type de plombiers", type), bouton);
   page.replaceChildren(el("h1", {}, "Chercher des plombiers"),
-    el("p", { className: "doux" }, "Entreprises ouvertes du registre officiel. Il ne donne ni le téléphone ni le site internet : vous les vérifiez ensuite sur chaque fiche."),
+    el("p", { className: "doux" }, "Entreprises ouvertes, sans faillite connue, et qui acceptent la prospection. Celles qui déclarent déjà un site sont écartées quand l'information existe."),
     form, compte, autres, zone, suite, barre);
 }
 
@@ -305,18 +318,19 @@ function afficherFiche(p, texteSaisi) {
 
   /* Prospect venu du registre : téléphone et absence de site à vérifier avant d'écrire */
   const aVerifier = p.statut === "a_verifier";
-  const numeroVu = champ("telephone", "Téléphone trouvé", { value: lisible(p.telephone), type: "tel", inputMode: "tel", autocomplete: "off" });
+  const numeroVu = champ("telephone", "Téléphone", { value: lisible(p.telephone), type: "tel", inputMode: "tel", autocomplete: "off" });
   const verification = aVerifier && el("form", { className: "verification", noValidate: true, onsubmit: async (e) => {
     e.preventDefault();
     const f = e.currentTarget;
     try { await maj("", "PATCH", { telephone: f.elements.telephone.value, site_verifie: true }, "Vérifié : le message est prêt"); }
     catch (err) { montrerErreurs(f, err.champs); dire(err.message, true); }
   } }, el("h2", {}, "À vérifier avant d'écrire"),
-    el("p", {}, "Cherchez l'entreprise, puis notez son numéro si elle n'a pas de site."),
-    el("a", { className: "bouton", href: "https://www.google.com/search?" + new URLSearchParams({ q: `${p.entreprise} plombier ${p.ville}` }), target: "_blank", rel: "noopener noreferrer" }, "Chercher sur Google"),
+    el("p", {}, "Vérifiez qu'elle travaille toujours et qu'elle n'a pas de site, puis contrôlez son numéro."),
+    el("div", { className: "actions" }, el("a", { className: "bouton", href: lienCarte(p), target: "_blank", rel: "noopener noreferrer" }, "Voir sur Google Maps"),
+    el("a", { className: "bouton", href: "https://www.google.com/search?" + new URLSearchParams({ q: `${p.entreprise} plombier ${p.ville}` }), target: "_blank", rel: "noopener noreferrer" }, "Chercher sur Google")),
     numeroVu,
     el("div", { className: "actions" }, el("button", { className: "bouton plein", type: "submit" }, "Pas de site, enregistrer"),
-      el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "perdu" }, "Classé perdu : a déjà un site")) }, "A déjà un site")));
+      el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "perdu" }, "Classé perdu")) }, "Fermée ou a déjà un site")));
 
   /* Notes */
   const notes = el("textarea", { id: "notes", rows: 4, value: p.notes });

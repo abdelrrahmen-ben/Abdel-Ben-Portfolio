@@ -100,10 +100,12 @@ main > section { margin-top: 40px; }
 .recherche + p { margin-top: 24px; }
 .trouve { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; align-items: center; min-height: 56px; padding: 12px 0; font-weight: 400; }
 label.trouve { cursor: pointer; }
-.trouve input { grid-row: span 2; width: 22px; height: 22px; accent-color: var(--accent); }
+.trouve input { grid-row: 1 / span 4; width: 22px; height: 22px; accent-color: var(--accent); }
 .trouve > span:not(.statut) { grid-column: 2 / -1; }
 div.trouve > span:not(.statut) { grid-column: 1 / 3; }
 .trouve .statut { grid-column: 3; grid-row: 1 / 3; }
+.fiches .carte { display: inline-flex; align-items: center; min-height: 44px; margin: -8px 0 4px; padding: 0; color: var(--accent-fonce); font-size: 14px; text-decoration: underline; }
+label.trouve + .carte { margin-left: 41px; }
 .trouves { margin-bottom: 16px; }
 .barre { position: sticky; bottom: 0; margin-top: 16px; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: var(--creme); }
 .verification { display: grid; gap: 12px; justify-items: start; margin-top: 20px; padding: 16px; border-radius: 6px; background: var(--sauge-clair); }

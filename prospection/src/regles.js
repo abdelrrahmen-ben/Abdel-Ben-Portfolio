@@ -28,7 +28,7 @@ export const SERVICES = {
   "recherche-de-fuite": "Recherche de fuite",
 };
 export const ACTIVITES = ["Plombier", "Plombier chauffagiste"];
-export const SOURCES = ["Recherche internet", "Fiche Google", "Registre des entreprises", "Annuaire professionnel", "Recommandation", "Rencontre"];
+export const SOURCES = ["Recherche internet", "Fiche Google", "Registre des entreprises", "Liste officielle des artisans RGE", "Annuaire professionnel", "Recommandation", "Rencontre"];
 
 export const REGLAGES = {
   limite_jour: "10",
