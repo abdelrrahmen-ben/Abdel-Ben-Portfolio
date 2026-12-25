@@ -37,7 +37,7 @@ const SITE = {
       "proprieteSite": "Le client devient propriétaire de son site après le paiement complet de la création.",
       "tribunal": "le tribunal de commerce d'Évry"
     },
-    "miseAJour": "19/12/2026",
+    "miseAJour": "25/12/2026",
     "hebergeurNom": "Cloudflare, Inc. (service Cloudflare Pages)",
     "hebergeurAdresse": "101 Townsend Street, San Francisco, CA 94107, États-Unis",
     "hebergeurTelephone": "+1 650 319 8930"
@@ -46,7 +46,7 @@ const SITE = {
     "tva": "TVA non applicable, art. 293 B du CGI",
     "creation": {
       "nom": "Création du site vitrine",
-      "prix": 990,
+      "prix": 1497,
       "mention": "",
       "pagesIncluses": 5,
       "retours": 2,
@@ -126,7 +126,7 @@ const SITE = {
     }
   ],
   "formulaire": {
-    "endpoint": "",
+    "endpoint": "/api/devis",
     "delaiMaxMs": 15000,
     "envoiMinimumMs": 3000
   }
@@ -376,7 +376,7 @@ const SITE = {
     const formule = O.formules.find((f) => f.id === valeur("formule"));
     const enPlus = pages === "plus" ? 1 : 0;
     const prix = O.creation.prix + enPlus * O.pageEnPlus.prix;
-    const debutTexte = (enPlus ? "à partir de " : "") + euros(prix);
+    const debutTexte = "à partir de " + euros(prix);
     if (!formule) return "Estimation : " + debutTexte + ", formule mensuelle à choisir";
     const mois = formule.prixMois + enPlus * O.pageEnPlus.prixMois;
     return "Estimation : " + debutTexte + " + " + euros(mois) + " par mois";

@@ -370,7 +370,7 @@ def formulaire():
 </div>
 <aside class="devis-droite" aria-label="Estimation et contact">
 <div class="carte estimation" aria-live="polite">
-<p id="estimation-texte" class="estimation-texte">Estimation : {euros(cr["prix"])}, formule mensuelle à choisir</p>
+<p id="estimation-texte" class="estimation-texte">Estimation : à partir de {euros(cr["prix"])}, formule mensuelle à choisir</p>
 <p class="petit">Estimation indicative. Je vous envoie un devis détaillé par email.</p>
 </div>
 <div class="parler">
@@ -518,7 +518,7 @@ def fin_page(demo=False, jsonld=None):
 
 def page_accueil():
     description = (f"{S['nom']}, {S['metier'].lower()} : sites vitrines pour artisans, livrés sous {O['creation']['delai']}. "
-                   f"Dès {euros(O['creation']['prix'])}, puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Partout en France.")
+                   f"Dès {euros(O['creation']['prix'])}, puis dès {euros(min(x['prixMois'] for x in O['formules']))} par mois. Toute la France.")
     jsonld = {
         "@context": "https://schema.org",
         "@type": "ProfessionalService",
@@ -670,9 +670,9 @@ def page_confidentialite():
 <h2>Caractère obligatoire</h2>
 <p>L'activité, le nombre de pages, la formule, le nom, l'entreprise et un téléphone ou un email sont nécessaires pour vous répondre. La description du projet est facultative.</p>
 <h2>Destinataires</h2>
-<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site et mesure d'audience ({v(L["hebergeurNom"])}) ; réception des demandes du formulaire : {A_COMPLETER} (service et pays) ; messagerie : {A_COMPLETER}. Aucune vente ni location de données.</p>
+<p>Vos données sont lues uniquement par {e(S["nomLegal"])}. Sous-traitants : hébergement du site et mesure d'audience ({v(L["hebergeurNom"])}) ; envoi par email des demandes du formulaire, sans les enregistrer, et transfert des emails reçus à {e(C["email"])} (Cloudflare, Inc., États-Unis) ; messagerie (Gmail, fourni par Google Ireland Limited, Irlande). Aucune vente ni location de données.</p>
 <h2>Transferts hors de l'Union européenne</h2>
-<p>L'hébergeur peut traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. est certifiée au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
+<p>Cloudflare et Google peuvent traiter des données hors de l'Union européenne, notamment aux États-Unis. Garantie : Cloudflare, Inc. et Google LLC sont certifiées au cadre de protection des données UE-États-Unis (Data Privacy Framework), reconnu par la décision d'adéquation de la Commission européenne du 10 juillet 2023.</p>
 <h2>Fenêtre de démonstration</h2>
 <p>Le bouton « Parcourir la démo » ouvre, dans une fenêtre de ce site, un site de démonstration d'entreprise fictive hébergé à une autre adresse ({demos_txt}). Le site de démonstration est chargé seulement quand vous ouvrez cette fenêtre : votre navigateur contacte alors son hébergeur (adresse IP, page demandée). Le lien « Ouvrir dans un nouvel onglet » vous fait quitter ce site.</p>
 <h2>Cookies et traceurs</h2>
@@ -708,7 +708,7 @@ def page_cgv():
 <h2>3. Prix</h2>
 <p>Prix nets : {e(O["tva"])}.</p>
 <ul>
-<li><b>{e(cr["nom"])}</b> : {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette ; au-delà, {euros(cr["retourEnPlus"])} par retour supplémentaire.</li>
+<li><b>{e(cr["nom"])}</b> : à partir de {euros(cr["prix"])}{(" (" + e(cr["mention"]) + ")") if cr["mention"] else ""}, jusqu'à {cr["pagesIncluses"]} pages, {cr["retours"]} retours sur la maquette ; au-delà, {euros(cr["retourEnPlus"])} par retour supplémentaire.</li>
 {formules}
 <li><b>Modifications en plus</b> : {euros(mp["prix"])} chacune, jusqu'à {mp["maxParMois"]} par mois ; au-delà, sur devis.</li>
 <li><b>Page en plus</b> : {euros(pp["prix"])} une fois, puis {euros(pp["prixMois"])} par mois tant que la page existe.</li>
