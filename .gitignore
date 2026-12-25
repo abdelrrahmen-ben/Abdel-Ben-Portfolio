@@ -5,5 +5,5 @@ captures/
 SECURITE-CONFORMITE.md
 __pycache__/
 .claude/
-worker-devis/.wrangler/
+.wrangler/
 worker-devis/node_modules/

@@ -21,6 +21,8 @@ Dans le tableau de bord Cloudflare : **Compute** > **Email Service** > **Email S
 
 ## 3. Mettre le programme en ligne (Terminal)
 
+Gardez bien `--config wrangler.toml` : sans lui, la commande s'applique au site entier et non à ce programme.
+
 Ouvrez le Terminal, puis tapez ces commandes une par une :
 
 ```bash
@@ -31,11 +33,11 @@ npx wrangler@latest login
 Le navigateur s'ouvre : connectez-vous à Cloudflare et cliquez sur **Allow**.
 
 ```bash
-npx wrangler@latest deploy
+npx wrangler@latest deploy --config wrangler.toml
 ```
 
 ```bash
-npx wrangler@latest secret put DESTINATION
+npx wrangler@latest secret put DESTINATION --config wrangler.toml
 ```
 Tapez votre adresse personnelle **vérifiée à l'étape 1**, puis Entrée.
 
