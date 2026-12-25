@@ -233,7 +233,7 @@ def offre():
 <div class="contenu grille-section">
 <div class="tete-colonne">
 <p class="surtitre">Tarifs</p>
-<h2 id="tarifs-titre">Un prix fixe pour la création, puis une formule au mois</h2>
+<h2 id="tarifs-titre">Un prix clair pour la création, puis une formule au mois</h2>
 <p class="intro">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p>
 </div>
 <div>
@@ -475,7 +475,7 @@ def bande_tarifs():
         colonnes.append(f"""<div class="bande-col revele"><p class="bande-nom">{e(x["nom"])}</p><p class="bande-prix"><strong>{euros(x["prixMois"])}</strong> par mois</p><p class="bande-detail">{e(modifs)}, {dep}. Sans durée minimale.</p></div>""")
     return f"""<section class="section bande-tarifs" aria-labelledby="bande-titre">
 <div class="contenu">
-<div class="tete-section"><div><p class="surtitre">Tarifs</p><h2 id="bande-titre">Un prix fixe, puis une formule au mois</h2></div>
+<div class="tete-section"><div><p class="surtitre">Tarifs</p><h2 id="bande-titre">Un prix clair, puis une formule au mois</h2></div>
 <p class="intro">Offre réservée aux professionnels. Prix nets : {e(O["tva"])}.</p></div>
 <div class="bande-grille">
 {"".join(colonnes)}
