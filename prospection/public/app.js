@@ -1,4 +1,4 @@
-import { ecrire, estFixe, liensEnvoi, lisible } from "./message.js";
+import { aFaire, ecrire, estFixe, etape, liensEnvoi, lisible, variante } from "./message.js";
 import { certifies, inscrits, localiser } from "./registre.js";
 
 const page = document.getElementById("page");
@@ -45,6 +45,8 @@ const action = (fn) => async (e) => {
   try { await fn(e); } catch (err) { dire(err.message, true); } finally { b.disabled = false; }
 };
 const quand = (iso) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Europe/Paris" }).format(new Date(iso));
+const jourDe = (iso) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(iso)); // « 2026-12-29 »
+const enLettres = (jour) => new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }).format(new Date(jour + "T12:00:00Z"));
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 
 /* ---------- Liste ---------- */
@@ -66,8 +68,26 @@ async function liste() {
       el("span", { className: "doux visite" }, p.derniere_visite ? "Vu le " + quand(p.derniere_visite) : "Pas encore vu")))));
     if (!vus.length) zone.append(el("li", { className: "vide" }, prospects.length ? "Aucun prospect ne correspond." : el("span", {}, "Aucun prospect pour l'instant. ", el("a", { href: "#/ajouter" }, "Ajouter le premier"), " ou ", el("a", { href: "#/chercher" }, "chercher des plombiers"))));
   }
+  /* À faire aujourd'hui */
+  const faire = aFaire(prospects, ctx.jour, jourDe, Number(ctx.reglages.relances_max)), reste = Math.max(0, Number(ctx.reglages.limite_jour) - ctx.envoyes);
+  const groupe = (titre, liste, detail, aide) => {
+    if (!liste.length) return null;
+    const lignes = (n) => liste.slice(0, n).map((p) => el("li", {}, el("a", { href: "#/p/" + p.id },
+      el("span", { className: "fiche-nom" }, p.entreprise), el("span", { className: "doux" }, p.ville), el("span", { className: "doux visite" }, detail(p)))));
+    const ul = el("ul", { className: "fiches" }, lignes(3));
+    return el("section", { className: "groupe" }, el("h3", {}, `${titre} (${liste.length})`), aide && el("p", { className: "doux" }, aide), ul,
+      liste.length > 3 && el("button", { type: "button", className: "bouton", onclick: (e) => { ul.replaceChildren(...lignes(liste.length)); e.currentTarget.remove(); } }, `Voir les ${liste.length}`));
+  };
+  const groupes = [
+    groupe("Ont vu leur démo", faire.vus, (p) => "Vu le " + quand(p.derniere_visite), "C'est le bon moment pour les appeler."),
+    groupe("À relancer", faire.relances, (p) => (p.relance_le < ctx.jour ? "Prévu " + enLettres(p.relance_le) : "Aujourd'hui")),
+    groupe("Premier message à envoyer", faire.envoyer, (p) => lisible(p.telephone) || p.email, reste ? `Encore ${pluriel(reste, "nouveau contact").replace("nouveau contacts", "nouveaux contacts")} possible${reste > 1 ? "s" : ""} aujourd'hui.` : "Limite du jour atteinte : à faire demain."),
+    groupe("À vérifier", faire.verifier, (p) => lisible(p.telephone) || "Sans téléphone"),
+  ].filter(Boolean);
   page.replaceChildren(
-    el("h1", {}, "Prospects"),
+    el("h1", {}, "À faire aujourd'hui"),
+    ...(groupes.length ? groupes : [el("p", { className: "vide" }, prospects.length ? "Rien à faire pour l'instant." : "Votre liste du jour apparaîtra ici.")]),
+    el("h2", { className: "tous" }, "Tous les prospects"),
     el("p", { className: "jour" }, el("b", {}, `${ctx.envoyes} sur ${ctx.reglages.limite_jour}`), " nouveaux contacts aujourd'hui"),
     el("div", { className: "filtres" },
       el("label", {}, "Rechercher", el("input", { type: "search", value: filtre.texte, placeholder: "Nom, ville, téléphone", oninput: (e) => { filtre.texte = e.target.value; afficher(); } })),
@@ -264,13 +284,18 @@ async function fiche(id) {
   afficherFiche(p);
 }
 
+const CANAUX = { whatsapp: "WhatsApp", sms: "SMS", email: "email" };
+const evenement = (x) => ({ message: () => `Message envoyé par ${CANAUX[x.detail]}`, relance: () => `Relance envoyée par ${CANAUX[x.detail]}`, visite: () => "Démo consultée",
+  statut: () => `Statut : ${ctx.statuts[x.detail]}`, creation: () => `Ajouté, trouvé par : ${x.detail}` })[x.type]?.() || x.type;
+
 function afficherFiche(p, texteSaisi) {
   const arret = p.statut === "ne_plus", fini = arret || p.statut === "gagne";
   const plein = !p.message_envoye_le && ctx.envoyes >= Number(ctx.reglages.limite_jour);
   const maj = async (chemin, methode, corps, texte) => {
-    const garde = document.getElementById("message")?.value; // un message en cours d'écriture n'est pas perdu
+    let garde = document.getElementById("message")?.value; // un message en cours d'écriture n'est pas perdu
     const ancien = p.lien;
     const nouveau = await api(`prospects/${p.id}${chemin}`, methode, corps);
+    if (chemin === "/envoye" || etape(nouveau) !== etape(p)) garde = undefined; // le modèle suivant prend la place
     ctx = await api("contexte");
     if (location.hash === "#/p/" + p.id) afficherFiche(nouveau, garde?.replaceAll(ancien, nouveau.lien));
     if (texte) dire(texte);
@@ -290,7 +315,16 @@ function afficherFiche(p, texteSaisi) {
   });
 
   /* Message */
-  const zone = el("textarea", { id: "message", rows: 11, value: texteSaisi ?? ecrire(ctx.reglages.modele, p) });
+  const quoi = etape(p), lettre = variante(p, ctx.reglages);
+  const modele = quoi === "libre" ? "" : ecrire(quoi === "relance" ? ctx.reglages.modele_relance : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, p);
+  const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
+  const epuise = p.relances >= Number(ctx.reglages.relances_max);
+  // Pas de relance le jour même, ni avant la date prévue, sauf s'il vient de regarder sa démo.
+  const patience = quoi !== "relance" ? "" : epuise ? "Toutes les relances prévues sont faites. Sans réponse, classez-le dans « Prospect perdu »."
+    : ecritAujourdhui ? "Vous lui avez écrit aujourd'hui. Attendez au moins demain avant de relancer."
+      : p.derniere_visite > p.dernier_message ? "" : !p.relance_le ? "Aucune relance prévue. Choisissez une date dans « Prochaine relance »."
+        : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}. Rien à envoyer avant.` : "";
+  const zone = el("textarea", { id: "message", rows: 11, value: texteSaisi ?? modele });
   const confirmer = el("div", { className: "confirmer", hidden: true });
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
@@ -300,21 +334,26 @@ function afficherFiche(p, texteSaisi) {
         const url = liensEnvoi(p, zone.value)[canal];
         canal === "whatsapp" ? window.open(url, "_blank", "noopener") : (location.href = url);
         confirmer.replaceChildren(el("p", {}, "Le message est-il parti ?"),
-          el("button", { type: "button", className: "bouton plein", onclick: action(() => maj("/envoye", "POST", { canal }, "Envoi enregistré")) }, "C'est envoyé"),
+          el("button", { type: "button", className: "bouton plein", onclick: action(() => maj("/envoye", "POST", { canal, variante: lettre }, "Envoi enregistré")) }, "C'est envoyé"),
           el("button", { type: "button", className: "bouton", onclick: () => (confirmer.hidden = true) }, "Pas encore"));
         confirmer.hidden = false;
       },
     }, titre);
   };
   const message = fini ? el("p", { className: "alerte" }, arret ? "Cette personne ne veut plus être contactée. Aucun message n'est proposé." : "C'est votre client : plus de message de prospection.")
-    : [el("label", { htmlFor: "message" }, p.message_envoye_le ? "Premier message, envoyé le " + quand(p.message_envoye_le) : "Premier message"), zone,
+    : [p.dernier_message && el("p", {}, `Dernier message envoyé le ${quand(p.dernier_message)}${p.relances ? `, ${pluriel(p.relances, "relance")}` : ""}.`),
+      quoi === "relance" && el("div", { className: "actions" },
+        el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "discussion" }, "Relances arrêtées")) }, "Il a répondu"),
+        el("button", { type: "button", className: "bouton", onclick: action(async () => { if (confirm(`${p.entreprise} a dit non ? Vous ne pourrez plus lui écrire et son lien sera coupé.`)) await maj("", "PATCH", { statut: "ne_plus" }, "Ne sera plus contacté"); }) }, "Il a dit non")),
+      patience ? el("p", { className: "attente" }, patience) : [
+      el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (ctx.reglages.modele_b ? `, version ${lettre}` : "") : quoi === "relance" ? `Relance ${p.relances + 1} sur ${ctx.reglages.relances_max}` : "Votre message"), zone,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
       plein && el("p", { className: "alerte" }, `Limite de ${ctx.reglages.limite_jour} nouveaux contacts atteinte pour aujourd'hui.`),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
       estFixe(p.telephone) && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
       el("div", { className: "actions" }, envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email"),
         el("button", { type: "button", className: "bouton", onclick: action(() => copier(zone.value, "Message copié")) }, "Copier")),
-      confirmer];
+      confirmer]].flat();
 
   /* Prospect venu du registre : téléphone et absence de site à vérifier avant d'écrire */
   const aVerifier = p.statut === "a_verifier";
@@ -351,7 +390,8 @@ function afficherFiche(p, texteSaisi) {
         !aVerifier && el("section", {}, el("h2", {}, "Message"), message)),
       el("div", {},
         el("section", {}, el("label", { htmlFor: "statut", className: "h2" }, "Statut"), statut,
-          !aVerifier && el("label", { className: "case" }, el("input", { type: "checkbox", checked: !!p.site_verifie, onchange: action((e) => maj("", "PATCH", { site_verifie: e.target.checked }, "Enregistré")) }), "J'ai vérifié : pas de site internet")),
+          !aVerifier && el("label", { className: "case" }, el("input", { type: "checkbox", checked: !!p.site_verifie, onchange: action((e) => maj("", "PATCH", { site_verifie: e.target.checked }, "Enregistré")) }), "J'ai vérifié : pas de site internet"),
+          p.message_envoye_le && !fini && p.statut !== "perdu" && !(quoi === "relance" && epuise) && el("label", { className: "date" }, "Prochaine relance", el("input", { type: "date", id: "relance", min: ctx.jour, value: p.relance_le || "", onchange: action((e) => maj("", "PATCH", { relance_le: e.target.value }, e.target.value ? "Date enregistrée" : "Relance retirée")) }))),
         el("section", {}, el("h2", {}, "Lien de démo"),
           el("p", { className: "lien" }, p.demo_active ? p.lien : "Lien désactivé"),
           el("div", { className: "actions" },
@@ -363,6 +403,13 @@ function afficherFiche(p, texteSaisi) {
           el("p", { className: "doux" }, "« Voir la démo » n'est pas compté comme une visite. Ouvrir le lien copié, si.")),
         el("section", {}, el("label", { htmlFor: "notes", className: "h2" }, "Notes"), notes,
           el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { notes: notes.value }, "Notes enregistrées")) }, "Enregistrer les notes")),
+        el("details", { ontoggle: async (e) => {
+          const d = e.currentTarget;
+          if (!d.open || d.dataset.lu) return;
+          d.dataset.lu = "oui";
+          try { d.append(el("ul", { className: "historique" }, (await api(`prospects/${p.id}/historique`)).map((x) => el("li", {}, el("span", { className: "doux" }, quand(x.le)), el("span", {}, evenement(x)))))); }
+          catch (err) { delete d.dataset.lu; d.open = false; dire(err.message, true); }
+        } }, el("summary", {}, "Historique")),
         el("details", { className: "modifier" }, el("summary", {}, "Modifier les informations"),
           p.lien_google && el("p", {}, el("a", { href: p.lien_google, target: "_blank", rel: "noopener noreferrer" }, "Voir la fiche Google Maps")),
           formulaireFiche(p, async (d) => { const x = await api("prospects/" + p.id, "PATCH", d); afficherFiche(x); dire("Informations enregistrées"); }, "Enregistrer"),
@@ -374,13 +421,18 @@ function afficherFiche(p, texteSaisi) {
 /* ---------- Réglages ---------- */
 async function reglages() {
   const n = ++rendu;
-  ctx = await api("contexte");
+  let scores;
+  [ctx, scores] = await Promise.all([api("contexte"), api("comparaison")]);
   if (n !== rendu) return;
-  const r = ctx.reglages;
+  const r = ctx.reglages, petit = scores.length < 2 || scores.some((s) => s.envoyes < 30);
   const form = el("form", { className: "formulaire", noValidate: true },
     champ("limite_jour", "Nouveaux contacts par jour", { type: "number", min: 1, max: 50, value: r.limite_jour, inputMode: "numeric" }, "Au-delà, WhatsApp risque de bloquer votre compte."),
     champ("duree_mois", "Durée de conservation, en mois", { type: "number", min: 1, max: 36, value: r.duree_mois, inputMode: "numeric" }, "Sans activité pendant cette durée, un prospect est supprimé automatiquement. Les clients gagnés sont gardés."),
     champ("modele", "Modèle du premier message", { zone: true, rows: 12, value: r.modele }, "Mots remplacés : {bonjour}, {prenom}, {entreprise}, {ville}, {lien}. Gardez votre nom et la phrase qui permet de refuser."),
+    champ("modele_b", "Deuxième version à comparer (facultatif)", { zone: true, rows: 8, value: r.modele_b }, "Si vous la remplissez, un prospect sur deux environ la reçoit. Changez une seule chose entre les deux versions."),
+    champ("relance_jours", "Jours d'attente avant une relance", { type: "number", min: 1, max: 30, value: r.relance_jours, inputMode: "numeric" }, "Les relances ne tombent jamais le week-end."),
+    champ("relances_max", "Nombre de relances", { type: "number", min: 0, max: 3, value: r.relances_max, inputMode: "numeric" }, "Elles s'arrêtent dès que la personne répond ou refuse."),
+    champ("modele_relance", "Modèle de relance", { zone: true, rows: 8, value: r.modele_relance }),
     el("button", { className: "bouton plein large", type: "submit" }, "Enregistrer"));
   form.addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -388,9 +440,13 @@ async function reglages() {
     try { ctx = await api("contexte", "PUT", Object.fromEntries(new FormData(form))); dire("Réglages enregistrés"); }
     catch (err) { montrerErreurs(form, err.champs); dire(err.message, true); }
   });
-  page.replaceChildren(el("h1", {}, "Réglages"), form,
+  const resultats = (r.modele_b || scores.some((s) => s.variante === "B")) && el("section", {}, el("h2", {}, "Comparaison des messages"),
+    scores.length ? el("table", {}, el("thead", {}, el("tr", {}, ["Version", "Envoyés", "Démo vue", "Intéressés"].map((t) => el("th", { scope: "col" }, t)))),
+      el("tbody", {}, scores.map((s) => el("tr", {}, el("th", { scope: "row" }, s.variante), [s.envoyes, s.vus, s.interets].map((v) => el("td", {}, String(v))))))) : el("p", {}, "Aucun message envoyé pour l'instant."),
+    petit && el("p", { className: "doux" }, "Trop peu d'envois pour conclure : attendez au moins 30 messages de chaque version."));
+  page.replaceChildren(...[el("h1", {}, "Réglages"), form, resultats,
     el("section", {}, el("h2", {}, "Vos données"), el("p", {}, "Un fichier avec tous vos prospects, à ouvrir dans Numbers ou Excel."),
-      el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects")));
+      el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects"))].filter(Boolean));
 }
 
 /* ---------- Navigation ---------- */

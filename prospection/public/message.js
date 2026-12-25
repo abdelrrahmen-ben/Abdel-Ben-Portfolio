@@ -16,6 +16,27 @@ export function liensEnvoi(p, texte) {
   };
 }
 
+// Message envoyé, pas encore de réponse : seuls ces statuts sont relancés.
+export const EN_ATTENTE = ["message_envoye", "demo_consultee", "relance"];
+// Premier message, relance, ou discussion libre une fois qu'il a répondu.
+export const etape = (p) => (!p.message_envoye_le ? "premier" : EN_ATTENTE.includes(p.statut) ? "relance" : "libre");
+// Un prospect garde toujours le même message, A ou B. Sans message B, tout le monde reçoit A.
+export const variante = (p, r) => p.variante || (r.modele_b && parseInt(p.id[0], 16) % 2 ? "B" : "A");
+
+/* Ce qu'il y a à faire aujourd'hui, un prospect n'apparaissant que dans un seul groupe. « jour » : 2026-12-29. */
+export function aFaire(prospects, jour, jourDe, relancesMax) {
+  const g = { vus: [], relances: [], envoyer: [], verifier: [] };
+  for (const p of prospects) {
+    const attend = etape(p) === "relance", ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === jour;
+    if (attend && p.derniere_visite > p.dernier_message) g.vus.push(p);
+    else if (p.relance_le && p.relance_le <= jour && !ecritAujourdhui && !(attend && p.relances >= relancesMax)) g.relances.push(p);
+    else if (["nouveau", "demo_generee", "message_a_envoyer"].includes(p.statut) && !p.message_envoye_le && (p.telephone || p.email)) g.envoyer.push(p);
+    else if (p.statut === "a_verifier") g.verifier.push(p);
+  }
+  g.relances.sort((a, b) => a.relance_le.localeCompare(b.relance_le));
+  return g;
+}
+
 // En France, seuls les 06 et 07 sont des mobiles.
 export const estFixe = (tel) => /^\+33[1-589]/.test(tel);
 export const lisible = (tel) => (/^\+33\d{9}$/.test(tel) ? ("0" + tel.slice(3)).replace(/(\d\d)(?=\d)/g, "$1 ") : tel);

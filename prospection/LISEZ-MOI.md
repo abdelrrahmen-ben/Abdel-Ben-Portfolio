@@ -1,4 +1,4 @@
-# Outil de prospection (V2)
+# Outil de prospection (V3)
 
 Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, crée leur lien de démo, prépare le message et note les visites.
 
@@ -33,6 +33,7 @@ Ensuite, dans deux fenêtres du Terminal :
 
     node --test tests/*.test.mjs
     python3 tests/parcours.py              (les deux programmes doivent tourner)
+    python3 tests/relances.py              (avance le temps dans la base locale)
     python3 tests/recherche.py             (interroge le vrai registre)
 
 ## Mise en ligne (dans cet ordre)
@@ -52,6 +53,13 @@ Ensuite, dans deux fenêtres du Terminal :
 
     npx wrangler@4 d1 migrations apply prospection --remote
     npx wrangler@4 deploy
+
+## Relances
+
+- Après un premier message, une relance est prévue 4 jours plus tard, puis une seconde, jamais le week-end. Les deux nombres se changent dans Réglages.
+- Elles s'arrêtent dès que le statut passe à une réponse, un refus, « Prospect perdu » ou « Client gagné ». Rien ne part tout seul.
+- Une seule relance par jour au plus, et pas avant la date prévue, sauf si la personne vient de regarder sa démo.
+- Comparaison de messages : chaque prospect garde la même version, A ou B. Il faut au moins 30 envois de chaque pour comparer.
 
 ## Recherche de plombiers
 

@@ -89,6 +89,7 @@ main > section { margin-top: 40px; }
   .filtres { grid-template-columns: 2fr 1fr; }
   .fiches a { grid-template-columns: 2fr 1fr 190px 210px; }
   .fiches a > :nth-child(2) { grid-row: auto; }
+  .groupe .fiches a { grid-template-columns: 2fr 1fr 230px; }
   .statut { justify-self: start; }
 }
 @media (min-width: 64rem) { .colonnes { grid-template-columns: 3fr 2fr; gap: 56px; } }
@@ -111,3 +112,13 @@ label.trouve + .carte { margin-left: 41px; }
 .verification { display: grid; gap: 12px; justify-items: start; margin-top: 20px; padding: 16px; border-radius: 6px; background: var(--sauge-clair); }
 .verification .champ { width: 100%; max-width: 400px; }
 @media (max-width: 420px) { .entete { padding-left: 6px; padding-right: 10px; } nav { gap: 0; } nav a:not(.bouton) { padding: 11px 7px; font-size: 15px; } nav .bouton { padding: 8px 10px; } }
+h3 { margin: 0; font: 600 17px/1.3 var(--texte); }
+.groupe { margin-top: 28px; gap: 6px; }
+.groupe .fiches { width: 100%; }
+.tous { margin-top: 48px; }
+.attente { padding: 12px 14px; border-radius: 6px; background: var(--sauge-clair); }
+.date { display: block; width: 100%; max-width: 260px; }
+.historique { display: grid; gap: 12px; margin-top: 8px; }
+.historique li { display: grid; }
+table { width: 100%; max-width: 560px; border-collapse: collapse; }
+th, td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--filet); text-align: left; font-variant-numeric: tabular-nums; }

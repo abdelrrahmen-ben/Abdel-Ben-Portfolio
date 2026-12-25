@@ -1,0 +1,69 @@
+"""Liste du jour, relances, historique et comparaison, en local. Le temps est simulé en reculant les dates dans la base locale.
+   python3 tests/relances.py [dossier des captures]"""
+import json, subprocess, sys, time, urllib.request, urllib.error
+from playwright.sync_api import sync_playwright
+CRM = "http://localhost:8787"
+sortie = sys.argv[1] if len(sys.argv) > 1 else None
+def api(chemin, methode="GET", corps=None):
+    r = urllib.request.Request(f"{CRM}/api/{chemin}", method=methode, data=json.dumps(corps).encode() if corps is not None else None, headers={"Origin": CRM})
+    try: x = urllib.request.urlopen(r); return x.status, json.loads(x.read())
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read())
+def sql(ordre): subprocess.run(["npx", "-y", "wrangler@4", "d1", "execute", "prospection", "--local", "--command", ordre], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+echecs = 0
+def verifie(nom, ok):
+    global echecs
+    print("ok " if ok else "ÉCHEC", nom); echecs += not ok
+u = str(int(time.time()))[-6:]
+garde = api("contexte")[1]["reglages"]
+ids = []
+def creer(nom, tel): s, p = api("prospects", "POST", {"entreprise": f"{nom} {u}", "ville": "Lyon", "source": "Rencontre", "telephone": f"06{tel}{u}"}); ids.append(p["id"]); return p["id"]
+lire = lambda i: api("prospects/" + i)[1]
+envoyer = lambda i, v="A": api(f"prospects/{i}/envoye", "POST", {"canal": "whatsapp", "variante": v})
+recule = lambda i, j: f"UPDATE prospects SET relance_le = date('now', '-1 day'), message_envoye_le = datetime('now', '-{j} days') WHERE id = '{i}'; UPDATE evenements SET le = strftime('%Y-%m-%dT%H:%M:%fZ', le, '-{j} days') WHERE prospect_id = '{i}';"
+with sync_playwright() as pw:
+    nav = pw.chromium.launch(); erreurs = []
+    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(8000)
+    pg.on("pageerror", lambda e: erreurs.append(str(e))); pg.on("dialog", lambda d: d.accept())
+    photo = lambda n: sortie and pg.screenshot(path=f"{sortie}/{n}.png", full_page=True)
+    fiche = lambda i: (pg.goto("about:blank"), pg.goto(f"{CRM}/#/p/{i}"), pg.wait_for_selector("h1"))
+    groupe = lambda t: pg.locator(".groupe", has_text=t)
+    try:
+        api("contexte", "PUT", {**garde, "limite_jour": 50})
+        relance, vu, neuf, repond, non = [creer(n, t) for n, t in (("Relance", "31"), ("Vu", "32"), ("Neuf", "33"), ("Repond", "34"), ("Non", "35"))]
+        for i in (relance, vu, repond, non): envoyer(i)
+        p = lire(relance); verifie("relance prévue après le premier message", p["relance_le"] > api("contexte")[1]["jour"] and p["variante"] == "A" and p["relances"] == 0)
+        verifie("pas de relance le jour même", envoyer(relance)[0] == 409)
+        fiche(relance); verifie("fiche : attendre demain", "écrit aujourd'hui" in pg.locator(".attente").inner_text() and pg.locator("#message").count() == 0)
+        sql(recule(relance, 5) + recule(vu, 5) + recule(repond, 5) + recule(non, 5) + f"UPDATE prospects SET statut = 'demo_consultee', relance_le = date('now', '+3 days') WHERE id = '{vu}'; INSERT INTO evenements (prospect_id, type, le) VALUES ('{vu}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour'));")
+        pg.goto("about:blank"); pg.goto(CRM + "/"); pg.wait_for_selector(".groupe"); photo("t1-aujourdhui")
+        verifie("liste du jour : bons groupes", f"Vu {u}" in groupe("Ont vu leur démo").inner_text() and f"Neuf {u}" in groupe("Premier message à envoyer").inner_text() and "À relancer" in pg.locator("main").inner_text())
+        verifie("rien ne dépasse", not pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        fiche(relance); pg.wait_for_selector("#message"); photo("t2-relance")
+        verifie("modèle de relance, 1 sur 2", "je reviens vers vous" in pg.input_value("#message") and lire(relance)["lien"] in pg.input_value("#message") and pg.locator("text=Relance 1 sur 2").count() == 1)
+        pg.evaluate("window.open = () => {}"); pg.click("text=Ouvrir dans WhatsApp"); pg.click("text=C'est envoyé"); pg.wait_for_selector("text=Envoi enregistré")
+        p = lire(relance); verifie("première relance comptée, suivante prévue", p["relances"] == 1 and p["relance_le"] and pg.locator(".attente").count() == 1)
+        sql(recule(relance, 5)); s, p = envoyer(relance); verifie("deuxième relance, puis plus rien", s == 200 and p["relances"] == 2 and p["relance_le"] is None)
+        sql(recule(relance, 5)); verifie("troisième relance refusée", envoyer(relance)[0] == 409)
+        fiche(relance); verifie("fiche : relances terminées", "Toutes les relances" in pg.locator(".attente").inner_text() and pg.locator("#relance").count() == 0)
+        pg.click("summary:text-is('Historique')"); pg.wait_for_selector(".historique li"); t = pg.locator(".historique").inner_text(); photo("t3-historique")
+        verifie("historique complet", t.count("Relance envoyée par WhatsApp") == 2 and t.count("Message envoyé par WhatsApp") == 1 and "Ajouté, trouvé par : Rencontre" in t)
+        fiche(repond); pg.click("text=Il a répondu"); pg.wait_for_selector("text=Relances arrêtées"); p = lire(repond)
+        verifie("réponse : relances arrêtées", p["statut"] == "discussion" and p["relance_le"] is None and pg.input_value("#message") == "")
+        demain = pg.evaluate("new Date(Date.now() + 864e5).toISOString().slice(0, 10)"); pg.fill("#relance", demain); pg.wait_for_selector("text=Date enregistrée"); verifie("rappel choisi à la main", lire(repond)["relance_le"] == demain)
+        verifie("discussion : message libre permis", envoyer(repond)[0] == 200 and lire(repond)["relances"] == 0)
+        fiche(non); pg.click("text=Il a dit non"); pg.wait_for_selector("text=Ne sera plus contacté"); p = lire(non); verifie("non : bloqué, lien coupé", p["statut"] == "ne_plus" and p["relance_le"] is None and p["demo_active"] == 0 and envoyer(non)[0] == 409)
+        verifie("date impossible refusée", api("prospects/" + repond, "PATCH", {"relance_le": "2026-02-31"})[0] == 400)
+        # Comparaison
+        verifie("réglages faux refusés", api("contexte", "PUT", {**garde, "relance_jours": "", "modele_b": "sans lien"})[1].get("champs", {}).keys() == {"relance_jours", "modele_b"})
+        api("contexte", "PUT", {**garde, "limite_jour": 50, "modele_b": "Version courte pour {entreprise} : {lien}"})
+        b = next(i for i in (creer(f"Essai{k}", f"4{k}") for k in range(9)) if int(i[0], 16) % 2)
+        fiche(b); pg.wait_for_selector("#message"); verifie("version B montrée", pg.input_value("#message").startswith("Version courte pour Essai") and pg.locator("text=version B").count() == 1)
+        avant = {x["variante"]: x["envoyes"] for x in api("comparaison")[1]}
+        pg.evaluate("window.open = () => {}"); pg.click("text=Ouvrir dans WhatsApp"); pg.click("text=C'est envoyé"); pg.wait_for_selector("text=Envoi enregistré")
+        apres = {x["variante"]: x for x in api("comparaison")[1]}; verifie("version B comptée", apres["B"]["envoyes"] == avant.get("B", 0) + 1 and apres["A"]["vus"] >= 1 and apres["A"]["interets"] >= 1)
+        pg.goto(CRM + "/#/reglages"); pg.wait_for_selector("table"); photo("t4-reglages"); verifie("tableau et mise en garde", pg.locator("text=Trop peu d'envois").count() == 1 and not pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
+        o = nav.new_page(viewport={"width": 1440, "height": 900}); o.goto(CRM + "/"); o.wait_for_selector(".groupe"); sortie and o.screenshot(path=f"{sortie}/t5-ordi.png")
+        verifie("aucune erreur", not erreurs); erreurs and print(erreurs)
+    finally:
+        api("contexte", "PUT", garde); [api("prospects/" + i, "DELETE") for i in ids]; nav.close()
+print("Échecs :", echecs); sys.exit(bool(echecs))

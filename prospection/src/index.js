@@ -3,7 +3,8 @@
    - Demo : ce que la démo plomberie peut demander, et rien d'autre. Elle n'a pas accès à la base. */
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
-import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, norme, verifier } from "./regles.js";
+import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, verifier } from "./regles.js";
+import { EN_ATTENTE, etape } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -23,7 +24,8 @@ const code = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8A
 const FICHE = `SELECT p.*,
   (SELECT COUNT(*) FROM evenements WHERE prospect_id = p.id AND type = 'visite') AS visites,
   (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type = 'visite') AS derniere_visite,
-  (SELECT COUNT(*) FROM evenements WHERE prospect_id = p.id AND type = 'ouverture') AS ouvertures
+  (SELECT COUNT(*) FROM evenements WHERE prospect_id = p.id AND type = 'ouverture') AS ouvertures,
+  (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type IN ('message', 'relance')) AS dernier_message
   FROM prospects p`;
 const presenter = ({ nom_norme, ville_norme, demo_code, services, ...p }) => ({
   ...p, lien: `${DEMO}/?prospect=${demo_code}`, services: services ? services.split(",") : Object.keys(SERVICES),
@@ -96,9 +98,17 @@ async function modifier(base, p, d) {
   if (champs.statut === "message_envoye" && !p.message_envoye_le) return erreur(409, "Utilisez le bouton « C'est envoyé » : il compte dans votre limite du jour.");
   if (arret) champs.demo_active = 0;
   if (champs.site_verifie && p.statut === "a_verifier" && !champs.statut) champs.statut = "demo_generee";
+  // Une réponse, un refus ou une vente arrête les relances. Une date choisie à la main est gardée.
+  const statut = champs.statut || p.statut;
+  if (["ne_plus", "perdu", "gagne"].includes(statut)) champs.relance_le = null;
+  else if (champs.statut && champs.statut !== p.statut && champs.relance_le === undefined) {
+    if (!EN_ATTENTE.includes(statut)) champs.relance_le = null;
+    else if (!p.relance_le && p.message_envoye_le) champs.relance_le = jourPlus(jourParis(Date.now()), Number((await reglages(base)).relance_jours));
+  }
   champs.modifie_le = maintenant();
   const cles = Object.keys(champs);
   const ordres = [base.prepare(`UPDATE prospects SET ${cles.map((c) => `${c} = ?`)} WHERE id = ?`).bind(...Object.values(champs), p.id)];
+  if (statut !== p.statut) ordres.push(evenement(base, p.id, "statut", statut));
   if (apres.statut === "ne_plus")
     for (const e of await empreintes(apres)) ordres.push(base.prepare("INSERT OR IGNORE INTO oppositions VALUES (?, ?)").bind(e, champs.modifie_le));
   if (reprise)
@@ -110,17 +120,36 @@ async function modifier(base, p, d) {
 async function marquerEnvoye(base, p, d) {
   if (["ne_plus", "gagne"].includes(p.statut)) return erreur(409, "Ce prospect ne doit plus recevoir de message de prospection.");
   if (!["whatsapp", "sms", "email"].includes(d.canal)) return erreur(400, "Canal inconnu.");
-  if (!p.message_envoye_le) {
-    const limite = Number((await reglages(base)).limite_jour);
+  const r = await reglages(base), le = maintenant(), jour = jourParis(le), quoi = etape(p);
+  if (quoi === "premier") {
+    const limite = Number(r.limite_jour);
     if ((await envoyesAujourdhui(base)) >= limite) return erreur(409, `Limite atteinte : ${limite} nouveaux contacts aujourd'hui.`);
+  } else if (quoi === "relance") {
+    if (p.dernier_message && jourParis(p.dernier_message) === jour) return erreur(409, "Vous lui avez déjà écrit aujourd'hui.");
+    if (p.relances >= Number(r.relances_max)) return erreur(409, "Toutes les relances prévues sont faites.");
   }
-  const le = maintenant();
+  const relances = p.relances + (quoi === "relance");
+  const suivante = quoi !== "libre" && relances < Number(r.relances_max) ? jourPlus(jour, Number(r.relance_jours)) : null;
   await base.batch([
-    base.prepare("UPDATE prospects SET message_envoye_le = ?, statut = ?, modifie_le = ? WHERE id = ?")
-      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, le, p.id),
-    evenement(base, p.id, "message", d.canal),
+    base.prepare("UPDATE prospects SET message_envoye_le = ?, statut = ?, relances = ?, relance_le = ?, variante = ?, modifie_le = ? WHERE id = ?")
+      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, relances, suivante, p.variante || (d.variante === "B" ? "B" : "A"), le, p.id),
+    evenement(base, p.id, quoi === "relance" ? "relance" : "message", d.canal),
   ]);
   return reponse(200, presenter(await lire(base, p.id)));
+}
+
+// Intéressé : le prospect est passé au moins une fois par un statut qui suit une réponse positive.
+async function comparaison(base) {
+  const suite = "('interesse', 'discussion', 'rendez_vous', 'devis', 'gagne')";
+  const { results } = await base.prepare(`SELECT variante, COUNT(*) AS envoyes,
+    SUM(EXISTS (SELECT 1 FROM evenements WHERE prospect_id = p.id AND type = 'visite')) AS vus,
+    SUM(statut IN ${suite} OR EXISTS (SELECT 1 FROM evenements WHERE prospect_id = p.id AND type = 'statut' AND detail IN ${suite})) AS interets
+    FROM prospects p WHERE variante <> '' GROUP BY variante ORDER BY variante`).all();
+  return results;
+}
+async function historique(base, p) {
+  const { results } = await base.prepare("SELECT type, detail, le FROM evenements WHERE prospect_id = ? AND type <> 'ouverture' ORDER BY le DESC, id DESC LIMIT 100").bind(p.id).all();
+  return reponse(200, [...results, { type: "creation", detail: p.source, le: p.cree_le }]);
 }
 
 async function changerLien(base, p, d) {
@@ -137,18 +166,24 @@ async function changerLien(base, p, d) {
 }
 
 async function enregistrerReglages(base, d) {
-  const limite = Number(d.limite_jour), duree = Number(d.duree_mois), modele = typeof d.modele === "string" ? d.modele.trim() : "";
-  const champs = {};
-  if (!Number.isInteger(limite) || limite < 1 || limite > 50) champs.limite_jour = "Un nombre entre 1 et 50.";
-  if (!Number.isInteger(duree) || duree < 1 || duree > 36) champs.duree_mois = "Un nombre entre 1 et 36.";
-  if (!modele.includes("{lien}") || modele.length > 1500) champs.modele = "Le modèle doit contenir {lien} et faire 1 500 caractères au plus.";
+  const champs = {}, valeurs = {};
+  for (const [cle, min, max] of [["limite_jour", 1, 50], ["duree_mois", 1, 36], ["relance_jours", 1, 30], ["relances_max", 0, 3]]) {
+    const n = Number(d[cle]);
+    if (d[cle] === "" || !Number.isInteger(n) || n < min || n > max) champs[cle] = `Un nombre entre ${min} et ${max}.`;
+    valeurs[cle] = String(n);
+  }
+  for (const cle of ["modele", "modele_b", "modele_relance"]) {
+    const t = typeof d[cle] === "string" ? d[cle].trim() : "";
+    if ((t || cle !== "modele_b") && (!t.includes("{lien}") || t.length > 1500)) champs[cle] = "Le modèle doit contenir {lien} et faire 1 500 caractères au plus.";
+    valeurs[cle] = t;
+  }
   if (Object.keys(champs).length) return erreur(400, "Vérifiez les champs signalés.", { champs });
-  await base.batch(Object.entries({ limite_jour: String(limite), duree_mois: String(duree), modele })
+  await base.batch(Object.entries(valeurs)
     .map(([c, v]) => base.prepare("INSERT INTO reglages VALUES (?, ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur").bind(c, v)));
   return reponse(200, await contexte(base));
 }
 const contexte = async (base) => ({
-  reglages: await reglages(base), envoyes: await envoyesAujourdhui(base),
+  jour: jourParis(Date.now()), reglages: await reglages(base), envoyes: await envoyesAujourdhui(base),
   statuts: STATUTS, services: SERVICES, activites: ACTIVITES, sources: SOURCES,
 });
 
@@ -189,18 +224,20 @@ async function api(requete, env, chemin) {
   if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
   if (chemin === "etats" && m === "POST") return etats(base, d);
+  if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {
     const { results } = await base.prepare(`${FICHE} ORDER BY p.modifie_le DESC`).all();
     return reponse(200, results.map(presenter));
   }
   if (chemin === "prospects" && m === "POST") return creer(base, d);
-  const [, id, action] = chemin.match(/^prospects\/([0-9a-f-]{36})(?:\/(envoye|lien))?$/) || [];
+  const [, id, action] = chemin.match(/^prospects\/([0-9a-f-]{36})(?:\/(envoye|lien|historique))?$/) || [];
   if (!id) return erreur(404, "Adresse inconnue.");
   const p = await lire(base, id);
   if (!p) return erreur(404, "Ce prospect n'existe plus.");
   if (action === "envoye" && m === "POST") return marquerEnvoye(base, p, d);
   if (action === "lien" && m === "POST") return changerLien(base, p, d);
+  if (action === "historique" && m === "GET") return historique(base, p);
   if (action) return erreur(405, "Action impossible.");
   if (m === "GET") return reponse(200, presenter(p));
   if (m === "PATCH") return modifier(base, p, d);

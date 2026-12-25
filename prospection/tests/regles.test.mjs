@@ -1,8 +1,8 @@
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { celluleCsv, jourParis, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { ecrire, estFixe, liensEnvoi, lisible } from "../public/message.js";
+import { celluleCsv, jourParis, jourPlus, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
+import { aFaire, ecrire, estFixe, etape, variante, liensEnvoi, lisible } from "../public/message.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, fiche, horsBodacc } from "../public/registre.js";
 
@@ -83,4 +83,30 @@ test("Bodacc : liquidation ou radiation écarte, radiation annulée non", () => 
   const f = ["111111111", "222222222", "333333333", "444444444"].map((s) => ({ siret: s + "00011" }));
   const a = (n, familleavis, typeavis = "annonce") => ({ registre: [n, n.replace(/(...)(?=.)/g, "$1 ")], familleavis, typeavis });
   assert.deepEqual(horsBodacc(f, [a("111111111", "collective"), a("222222222", "radiation"), a("333333333", "radiation", "annulation"), a("333333333", "radiation")]), [f[2], f[3]]);
+});
+test("relances : jamais le week-end, date vérifiée", () => {
+  assert.equal(jourPlus("2026-12-24", 2), "2026-12-28"); // jeudi + 2 = samedi, donc lundi
+  assert.equal(jourPlus("2026-12-28", 4), "2027-01-01");
+  assert.equal(verifier({ relance_le: "2026-12-29" }).champs.relance_le, "2026-12-29");
+  assert.equal(verifier({ relance_le: "" }).champs.relance_le, null);
+  for (const j of ["2026-02-31", "demain", "2026-13-01"]) assert.ok(verifier({ relance_le: j }).erreurs.relance_le);
+  assert.doesNotMatch(ecrire(REGLAGES.modele_relance, { entreprise: "A", prenom: "", ville: "Lyon", lien: "https://x" }), /[{}]/);
+});
+test("à faire aujourd'hui : chaque prospect dans un seul groupe, le bon", () => {
+  const p = (o) => ({ id: "0", telephone: "+33612345678", email: "", statut: "message_envoye", message_envoye_le: "2026-12-20T10:00:00Z", dernier_message: "2026-12-20T10:00:00Z", derniere_visite: null, relance_le: null, relances: 0, ...o });
+  const l = {
+    vu: p({ statut: "demo_consultee", derniere_visite: "2026-12-21T10:00:00Z", relance_le: "2026-12-20" }), vuAvant: p({ statut: "demo_consultee", derniere_visite: "2026-12-19T10:00:00Z" }),
+    due: p({ relance_le: "2026-12-29" }), tard: p({ relance_le: "2026-12-26" }), plusTard: p({ relance_le: "2026-12-30" }), ecrit: p({ relance_le: "2026-12-29", dernier_message: "2026-12-29T08:00:00Z" }),
+    neuf: p({ statut: "demo_generee", message_envoye_le: null, dernier_message: null }), muet: p({ statut: "demo_generee", message_envoye_le: null, dernier_message: null, telephone: "" }),
+    fini: p({ relance_le: "2026-12-29", relances: 2 }), averif: p({ statut: "a_verifier", message_envoye_le: null, dernier_message: null }), non: p({ statut: "ne_plus" }), parle: p({ statut: "discussion", relance_le: "2026-12-29" }),
+  };
+  const g = aFaire(Object.values(l), "2026-12-29", jourParis, 2);
+  assert.deepEqual(g, { vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], verifier: [l.averif] });
+  assert.deepEqual([l.neuf, l.due, l.parle].map(etape), ["premier", "relance", "libre"]);
+});
+test("comparaison : version stable, A sans deuxième message", () => {
+  assert.equal(variante({ id: "1a", variante: "" }, { modele_b: "" }), "A");
+  assert.equal(variante({ id: "1a", variante: "" }, { modele_b: "x" }), "B");
+  assert.equal(variante({ id: "2a", variante: "" }, { modele_b: "x" }), "A");
+  assert.equal(variante({ id: "1a", variante: "A" }, { modele_b: "x" }), "A");
 });

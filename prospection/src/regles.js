@@ -33,6 +33,13 @@ export const SOURCES = ["Recherche internet", "Fiche Google", "Registre des entr
 export const REGLAGES = {
   limite_jour: "10",
   duree_mois: "36",
+  relance_jours: "4",
+  relances_max: "2",
+  modele_b: "",
+  modele_relance: `{bonjour}, je reviens vers vous au sujet de la démo de site préparée pour {entreprise} :
+{lien}
+
+Avez-vous pu la regarder ? Si ce n'est pas pour vous, répondez « non » et je ne vous recontacte plus.`,
   modele: `{bonjour}, je suis Abdel Ben, je crée des sites internet pour les artisans.
 
 Je n'ai pas trouvé de site pour {entreprise}, alors j'ai préparé une démo à votre nom pour vous montrer ce que ça donnerait :
@@ -84,6 +91,12 @@ export function verifier(d, creation) {
   if (d.source !== undefined) SOURCES.includes(d.source) ? champs.source = d.source : erreurs.source = "À choisir.";
   if (d.statut !== undefined) Object.hasOwn(STATUTS, d.statut) ? champs.statut = d.statut : erreurs.statut = "Statut inconnu.";
   if (d.siret !== undefined) /^(\d{14})?$/.test(d.siret) ? champs.siret = d.siret : erreurs.siret = "Numéro inconnu.";
+  if (d.relance_le !== undefined) {
+    const j = String(d.relance_le || "");
+    if (!j) champs.relance_le = null;
+    else if (/^20\d\d-\d\d-\d\d$/.test(j) && !isNaN(new Date(j)) && new Date(j).toISOString().startsWith(j)) champs.relance_le = j;
+    else erreurs.relance_le = "Date incomplète.";
+  }
   if (d.site_verifie !== undefined) champs.site_verifie = d.site_verifie ? 1 : 0;
   for (const cle of ["entreprise", "ville"])
     if ((creation || d[cle] !== undefined) && !champs[cle] && !erreurs[cle]) erreurs[cle] = "À remplir.";
@@ -95,6 +108,14 @@ export function verifier(d, creation) {
 
 // Date du jour à Paris, « 2026-12-24 » : la limite quotidienne repart à minuit chez vous.
 export const jourParis = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(date));
+
+// « 2026-12-24 » + 2 → « 2026-12-28 » : une relance ne tombe jamais un samedi ou un dimanche.
+export function jourPlus(jour, n) {
+  const d = new Date(jour + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + n);
+  while ([0, 6].includes(d.getUTCDay())) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 
 // Une cellule qui commence par = + - @ serait exécutée comme une formule par un tableur.
 export const celluleCsv = (v) => {
