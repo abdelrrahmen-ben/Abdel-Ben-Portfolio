@@ -461,6 +461,17 @@ async function reglages() {
       el("tbody", {}, scores.map((s) => el("tr", {}, el("th", { scope: "row" }, s.variante), [s.envoyes, s.vus, s.interets].map((v) => el("td", {}, String(v))))))) : el("p", {}, "Aucun message envoyé pour l'instant."),
     petit && el("p", { className: "doux" }, "Trop peu d'envois pour conclure : attendez au moins 30 messages de chaque version."));
   page.replaceChildren(...[el("h1", {}, "Réglages"), form, resultats,
+    el("section", {}, el("h2", {}, "Raccourci iPhone"), el("p", {}, "Vos chiffres du jour depuis l'écran d'accueil. Ce code ne donne ni les noms ni les numéros."),
+      el("button", { type: "button", className: "bouton", onclick: action(async (e) => {
+        const zone = e.currentTarget.nextElementSibling;
+        if (!confirm("Créer un code ? S'il en existe déjà un, il ne marchera plus.")) return;
+        const { code } = await api("code", "POST", {});
+        const copier = (nom, t) => el("div", { className: "a-copier" }, el("span", { className: "doux" }, nom), el("code", {}, t),
+          el("button", { type: "button", className: "bouton", "aria-label": "Copier : " + nom, onclick: action(async () => { await navigator.clipboard.writeText(t); dire("Copié"); }) }, "Copier"));
+        zone.replaceChildren(el("p", {}, "Ce code ne sera plus affiché. Gardez cette page ouverte jusqu'à la fin."), copier("Adresse", location.origin + "/chiffres"), copier("Code", code),
+          el("ol", {}, ["Ouvrez l'application Raccourcis, puis touchez +.", "Ajoutez l'action « Obtenir le contenu de l'URL » et collez l'adresse.", "Dépliez cette action. Dans En-têtes, ajoutez un en-tête : clé Code, valeur le code copié.",
+            "Ajoutez l'action « Afficher le contenu ».", "Nommez le raccourci « Mes prospects ».", "Sur l'écran d'accueil, ajoutez le widget Raccourcis et choisissez « Mes prospects »."].map((t) => el("li", {}, t))));
+      }) }, "Créer mon code"), el("div", { role: "status" })),
     el("section", {}, el("h2", {}, "Vos données"), el("p", {}, "Un fichier avec tous vos prospects, à ouvrir dans Numbers ou Excel."),
       el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects"))].filter(Boolean));
 }

@@ -43,6 +43,8 @@ with sync_playwright() as pw:
     _, x = api("prospects/" + id_)
     verifie("robot : ouverture notée, aucune visite", x["ouvertures"] == 1 and x["visites"] == 0 and x["statut"] == "message_envoye")
     verifie("aperçu WhatsApp au nom du prospect", "og:title\" content=\"Plomberie &lt;b" in corps or "og:title\" content=\"Plomberie <b" in corps)
+    wa = re.search(r'class="prospect-plait" href="(https://wa\.me/33771046189\?text=[^"]+)"', corps)
+    verifie("bouton « Ce site me plaît » vers Abdel Ben, nom protégé", bool(wa) and "%3Cb%3E" in wa.group(1) and "tel:+33771046189" in corps)
     verifie("page cachée de Google, non gardée en cache", "noindex" in html.headers["X-Robots-Tag"] and "no-store" in html.headers["Cache-Control"] and "Content-Security-Policy" in html.headers)
     restes = [m for m in ["Duval", "DUVAL", "Metz", "03 87", "+33387", "décennale", "4,8", "2009", "Nathalie", "Karim", "24h/24", "SIRET", "FAQPage", "90 €", "30 km", "deux heures", ".html\""] if m in corps]
     verifie(f"aucune donnée de Plomberie Duval {restes or ''}", not restes)
@@ -94,7 +96,7 @@ with sync_playwright() as pw:
     n = nav.new_page(viewport={"width": 1440, "height": 900}); n.goto(DEMO + "/"); verifie("démo normale intacte", n.locator(".prospect").count() == 0 and "Metz" in n.locator("h1").inner_text() and n.locator("text=Nathalie").count() == 1)
     _, x = api("prospects", "POST", {**base, "entreprise": f"Plomberie Dupont {unique}", "ville": "Lyon"})
     n.emulate_media(reduced_motion="reduce"); n.goto(local(x["lien"]) + "&apercu=1"); n.wait_for_timeout(2500); photo(n, "6-demo-ordi")
-    verifie("sans téléphone : bouton vers le devis", n.locator('a[href^="tel:"]').count() == 0 and "votre numéro" not in n.locator(".urgence-bloc").inner_text())
+    verifie("sans téléphone : bouton vers le devis", n.locator('a[href^="tel:"]:not([href="tel:+33771046189"])').count() == 0 and "votre numéro" not in n.locator(".urgence-bloc").inner_text())
     verifie("aperçu non compté", api("prospects/" + x["id"])[1]["ouvertures"] == 0)
     n.goto(CRM + "/#/p/" + x["id"]); n.wait_for_selector("#message"); photo(n, "7-fiche-ordi"); api("prospects/" + x["id"], "DELETE")
     nav.close()

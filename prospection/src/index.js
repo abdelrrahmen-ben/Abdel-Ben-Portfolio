@@ -4,7 +4,7 @@
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, verifier } from "./regles.js";
-import { EN_ATTENTE, etape } from "../public/message.js";
+import { EN_ATTENTE, aFaire, etape } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -35,7 +35,7 @@ const evenement = (base, id, type, detail = "") =>
   base.prepare("INSERT INTO evenements (prospect_id, type, detail, le) VALUES (?, ?, ?, ?)").bind(id, type, detail, maintenant());
 
 async function reglages(base) {
-  const { results } = await base.prepare("SELECT cle, valeur FROM reglages").all();
+  const { results } = await base.prepare("SELECT cle, valeur FROM reglages WHERE cle <> 'code_chiffres'").all();
   return { ...REGLAGES, ...Object.fromEntries(results.map((r) => [r.cle, r.valeur])) };
 }
 
@@ -222,6 +222,23 @@ async function lirePage({ domaine }) {
   return new Response(r?.body ?? "", { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Page": r ? "lue" : bloquee ? "bloquee" : "absente" } });
 }
 
+/* Chiffres du jour pour le raccourci iPhone, sans mot de passe mais avec un code à part. Jamais de nom ni de numéro.
+   Seule l'empreinte du code est gardée ; en créer un nouveau coupe l'ancien. */
+async function creerCode(base) {
+  const secret = code();
+  await base.prepare("INSERT INTO reglages VALUES ('code_chiffres', ?) ON CONFLICT (cle) DO UPDATE SET valeur = excluded.valeur").bind((await empreintes({ siret: secret }))[0]).run();
+  return reponse(200, { code: secret });
+}
+async function chiffres(requete, base) {
+  const texte = (statut, t) => new Response(t, { status: statut, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const secret = requete.headers.get("Code") || "";
+  const connu = /^[\w-]{22}$/.test(secret) && await base.prepare("SELECT 1 FROM reglages WHERE cle = 'code_chiffres' AND valeur = ?").bind((await empreintes({ siret: secret }))[0]).first();
+  if (requete.method !== "GET" || !connu) return texte(401, "Code refusé. Créez-en un nouveau dans Réglages.");
+  const { results } = await base.prepare(`${FICHE} ORDER BY p.modifie_le DESC`).all();
+  const f = aFaire(results, jourParis(Date.now()), jourParis, Number((await reglages(base)).relances_max));
+  return texte(200, `Démos vues, à appeler : ${f.vus.length}\nÀ relancer : ${f.relances.length}\nPremiers messages à envoyer : ${f.envoyer.length}\nÀ vérifier : ${f.verifier.length}`);
+}
+
 async function api(requete, env, chemin) {
   const base = env.BASE, m = requete.method;
   let d = {};
@@ -238,6 +255,7 @@ async function api(requete, env, chemin) {
   if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
   if (chemin === "etats" && m === "POST") return etats(base, d);
+  if (chemin === "code" && m === "POST") return creerCode(base);
   if (chemin === "page" && m === "POST") return lirePage(d);
   if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
   if (chemin === "export" && m === "GET") return exporter(base);
@@ -268,6 +286,7 @@ export default {
     const { pathname } = new URL(requete.url);
     let r;
     if (PUBLICS.test(pathname)) r = await env.ASSETS.fetch(requete);
+    else if (pathname === "/chiffres") r = await chiffres(requete, env.BASE);
     else if (!(await autorise(requete, env))) r = await connexion(requete, env);
     else if (pathname.startsWith("/api/")) {
       try { r = await api(requete, env, pathname.slice(5)); }

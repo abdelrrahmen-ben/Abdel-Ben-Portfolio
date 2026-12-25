@@ -61,6 +61,11 @@ Ensuite, dans deux fenêtres du Terminal :
 - Une seule relance par jour au plus, et pas avant la date prévue, sauf si la personne vient de regarder sa démo.
 - Comparaison de messages : chaque prospect garde la même version, A ou B. Il faut au moins 30 envois de chaque pour comparer.
 
+## Raccourci iPhone
+
+Réglages, « Créer mon code » : donne une adresse et un code pour l'application Raccourcis. Ils affichent seulement quatre nombres, jamais de nom ni de numéro.
+Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plus.
+
 ## Recherche de plombiers
 
 Sources publiques, gratuites et sans clé, interrogées directement par votre navigateur :

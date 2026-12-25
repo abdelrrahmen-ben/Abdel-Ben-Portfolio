@@ -53,6 +53,16 @@ with sync_playwright() as pw:
         verifie("discussion : message libre permis", envoyer(repond)[0] == 200 and lire(repond)["relances"] == 0)
         fiche(non); pg.click("text=Il a dit non"); pg.wait_for_selector("text=Ne sera plus contacté"); p = lire(non); verifie("non : bloqué, lien coupé", p["statut"] == "ne_plus" and p["relance_le"] is None and p["demo_active"] == 0 and envoyer(non)[0] == 409)
         verifie("date impossible refusée", api("prospects/" + repond, "PATCH", {"relance_le": "2026-02-31"})[0] == 400)
+        # Raccourci iPhone
+        def chiffres(c, m="GET"):
+            r = urllib.request.Request(CRM + "/chiffres", headers={"Code": c} if c else {}, method=m)
+            try: x = urllib.request.urlopen(r); return x.status, x.read().decode()
+            except urllib.error.HTTPError as e: return e.code, e.read().decode()
+        verifie("chiffres : refusés sans code ou avec un faux", [chiffres(c)[0] for c in ("", "x", "A" * 22)] == [401] * 3)
+        pg.goto(CRM + "/#/reglages"); pg.click("text=Créer mon code"); pg.wait_for_selector(".a-copier"); photo("t6-raccourci"); c1 = pg.locator(".a-copier code").last.inner_text()
+        s, t = chiffres(c1); verifie("chiffres : quatre lignes, aucun nom ni numéro", s == 200 and len(t.split("\n")) == 4 and "Démos vues, à appeler : 1" in t and u not in t); print(t)
+        verifie("chiffres : code jamais renvoyé, écriture refusée", "code_chiffres" not in json.dumps(api("contexte")[1]) and chiffres(c1, "POST")[0] == 401)
+        c2 = api("code", "POST", {})[1]["code"]; verifie("nouveau code : l'ancien est coupé", chiffres(c1)[0] == 401 and chiffres(c2)[0] == 200)
         # Comparaison
         verifie("réglages faux refusés", api("contexte", "PUT", {**garde, "relance_jours": "", "modele_b": "sans lien"})[1].get("champs", {}).keys() == {"relance_jours", "modele_b"})
         api("contexte", "PUT", {**garde, "limite_jour": 50, "modele_b": "Version courte pour {entreprise} : {lien}"})
