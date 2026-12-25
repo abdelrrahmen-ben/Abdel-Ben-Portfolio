@@ -1,4 +1,5 @@
 import { ecrire, estFixe, liensEnvoi, lisible } from "./message.js";
+import { chercher as lireRegistre } from "./registre.js";
 
 const page = document.getElementById("page");
 const annonce = document.getElementById("annonce");
@@ -199,7 +200,9 @@ async function chercher() {
     try {
       // Une page peut ne contenir que des entreprises fermées : on continue, trois pages au plus.
       for (let i = 0; i < 3 && ajoutes < 10; i++) {
-        r = await api("registre?" + new URLSearchParams({ ...recherche, code, page: pageLue + 1 }));
+        r = await lireRegistre({ ...recherche, code, page: pageLue + 1 });
+        const etats = r.fiches.length ? await api("etats", "POST", { fiches: r.fiches.map(({ siret, entreprise, ville }) => ({ siret, entreprise, ville })) }) : [];
+        r.fiches.forEach((f, i) => (f.etat = etats[i]));
         if (moi !== numero || n !== rendu) return;
         pageLue++;
         code = r.centre.code;

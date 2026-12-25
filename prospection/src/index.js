@@ -3,14 +3,13 @@
    - Demo : ce que la démo plomberie peut demander, et rien d'autre. Elle n'a pas accès à la base. */
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
-import { chercher } from "./registre.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, norme, verifier } from "./regles.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
 const ENTETES = {
   "Cache-Control": "no-store",
-  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://recherche-entreprises.api.gouv.fr https://geo.api.gouv.fr; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "same-origin",
   "X-Robots-Tag": "noindex",
@@ -161,26 +160,17 @@ async function exporter(base) {
   return new Response("\uFEFF" + csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="prospects-${jourParis(Date.now())}.csv"` } });
 }
 
-/* Plombiers du registre autour d'une ville. « etat » signale ceux déjà ajoutés ou à ne plus contacter. */
-async function registre(base, q) {
-  const ville = (q.get("ville") || "").trim(), code = q.get("code") || "", rayon = Number(q.get("rayon")), page = Number(q.get("page"));
-  if (!/^(\w{5})?$/.test(code) || (!code && (ville.length < 2 || ville.length > 80))) return erreur(400, "Indiquez une ville ou un code postal.");
-  if (![5, 10, 20, 30, 50].includes(rayon) || !Number.isInteger(page) || page < 1 || page > 400) return erreur(400, "Recherche impossible.");
-  let r;
-  try { r = await chercher({ ville, code, rayon, page }); } catch (e) { if (e.visible) return erreur(502, e.message); throw e; }
-  if (!r.centre) return erreur(404, "Ville introuvable. Vérifiez l'orthographe, ou essayez le code postal.");
-  if (r.fiches.length) {
-    const nom = (f) => `${norme(f.entreprise)}|${norme(f.ville)}`, liste = (t) => t.map(() => "?");
-    const hachees = await Promise.all(r.fiches.map(async (f) => (await empreintes(f))[0]));
-    const [connus, refus] = await base.batch([
-      base.prepare(`SELECT siret, nom_norme || '|' || ville_norme AS nom FROM prospects WHERE siret IN (${liste(r.fiches)}) OR nom_norme || '|' || ville_norme IN (${liste(r.fiches)})`)
-        .bind(...r.fiches.map((f) => f.siret), ...r.fiches.map(nom)),
-      base.prepare(`SELECT empreinte FROM oppositions WHERE empreinte IN (${liste(hachees)})`).bind(...hachees),
-    ]);
-    const deja = new Set(connus.results.flatMap((c) => [c.siret, c.nom])), non = new Set(refus.results.map((x) => x.empreinte));
-    r.fiches.forEach((f, i) => { f.etat = non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(nom(f)) ? "ajoute" : ""; });
-  }
-  return reponse(200, r);
+/* Parmi des entreprises du registre, lesquelles sont déjà ajoutées ou à ne plus contacter. */
+async function etats(base, { fiches }) {
+  if (!Array.isArray(fiches) || !fiches.length || fiches.length > 25 || fiches.some((f) => !/^\d{14}$/.test(f?.siret) || typeof f.entreprise !== "string" || typeof f.ville !== "string")) return erreur(400, "Demande illisible.");
+  const noms = fiches.map((f) => `${norme(f.entreprise)}|${norme(f.ville)}`), liste = fiches.map(() => "?");
+  const hachees = await Promise.all(fiches.map(async ({ siret }) => (await empreintes({ siret }))[0]));
+  const [connus, refus] = await base.batch([
+    base.prepare(`SELECT siret, nom_norme || '|' || ville_norme AS nom FROM prospects WHERE siret IN (${liste}) OR nom_norme || '|' || ville_norme IN (${liste})`).bind(...fiches.map((f) => f.siret), ...noms),
+    base.prepare(`SELECT empreinte FROM oppositions WHERE empreinte IN (${liste})`).bind(...hachees),
+  ]);
+  const deja = new Set(connus.results.flatMap((c) => [c.siret, c.nom])), non = new Set(refus.results.map((x) => x.empreinte));
+  return reponse(200, fiches.map((f, i) => (non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(noms[i]) ? "ajoute" : "")));
 }
 
 async function api(requete, env, chemin) {
@@ -198,7 +188,7 @@ async function api(requete, env, chemin) {
   }
   if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
-  if (chemin === "registre" && m === "GET") return registre(base, new URL(requete.url).searchParams);
+  if (chemin === "etats" && m === "POST") return etats(base, d);
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {
     const { results } = await base.prepare(`${FICHE} ORDER BY p.modifie_le DESC`).all();

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { celluleCsv, jourParis, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
 import { ecrire, estFixe, liensEnvoi, lisible } from "../public/message.js";
 import { autorise, connexion } from "../src/acces.js";
-import { casse, fiche } from "../src/registre.js";
+import { casse, fiche } from "../public/registre.js";
 
 test("téléphone", () => {
   for (const t of ["06 12 34 56 78", "0612345678", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6.12.34.56.78"]) assert.equal(telephone(t), "+33612345678");

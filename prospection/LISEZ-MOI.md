@@ -8,7 +8,7 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 |---|---|
 | `src/index.js` | Programme : API, limite du jour, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
-| `src/registre.js` | Recherche de plombiers dans le registre officiel |
+| `public/registre.js` | Recherche de plombiers dans le registre officiel |
 | `src/acces.js` | Vérifie que c'est bien vous (mot de passe) |
 | `public/` | L'interface |
 | `migrations/` | Structure de la base de données |
@@ -55,7 +55,7 @@ Ensuite, dans deux fenêtres du Terminal :
 
 ## Recherche de plombiers
 
-- Source : registre officiel (`recherche-entreprises.api.gouv.fr`) et annuaire des communes (`geo.api.gouv.fr`), gratuits et sans clé.
+- Source : registre officiel (`recherche-entreprises.api.gouv.fr`) et annuaire des communes (`geo.api.gouv.fr`), gratuits et sans clé. Votre navigateur les interroge directement.
 - Seules les entreprises ouvertes, dont l'activité déclarée est l'installation d'eau et de gaz (code 43.22A), sont montrées. Celles qui refusent la prospection au registre sont écartées.
 - Le registre ne donne ni téléphone ni site : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre vérification.
 
