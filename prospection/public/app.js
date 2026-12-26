@@ -441,8 +441,8 @@ function afficherFiche(p, texteSaisi) {
 /* ---------- Réglages ---------- */
 async function reglages() {
   const n = ++rendu;
-  let scores;
-  [ctx, scores] = await Promise.all([api("contexte"), api("comparaison")]);
+  let scores, programme;
+  [ctx, scores, programme] = await Promise.all([api("contexte"), api("comparaison"), fetch("/widget.js").then((r) => (r.ok ? r.text() : ""))]); // lu d'avance : l'iPhone ne copie que juste après le toucher
   if (n !== rendu) return;
   const r = ctx.reglages, petit = scores.length < 2 || scores.some((s) => s.envoyes < 30);
   const form = el("form", { className: "formulaire", noValidate: true },
@@ -476,6 +476,11 @@ async function reglages() {
           el("ol", {}, ["Ouvrez l'application Raccourcis, puis touchez +.", "Ajoutez l'action « Obtenir le contenu de l'URL » et collez l'adresse.", "Dépliez cette action. Dans En-têtes, ajoutez un en-tête : clé Code, valeur le code copié.",
             "Ajoutez l'action « Afficher le contenu ».", "Nommez le raccourci « Mes prospects ».", "Sur l'écran d'accueil, ajoutez le widget Raccourcis et choisissez « Mes prospects »."].map((t) => el("li", {}, t))));
       }) }, "Créer mon code"), el("div", { role: "status" })),
+    el("section", {}, el("h2", {}, "Widget iPhone"), el("p", {}, "Vos quatre chiffres affichés sur l'écran d'accueil. Touchez le widget pour les actualiser. Il utilise le même code que votre raccourci : n'en créez pas de nouveau."),
+      el("button", { type: "button", className: "bouton", disabled: !programme, onclick: action(async () => { await navigator.clipboard.writeText(programme); dire("Programme copié"); }) }, "Copier le programme"),
+      el("ol", {}, ["Installez l'application gratuite Scriptable depuis l'App Store.", "Touchez « Copier le programme » ci-dessus.", "Dans Scriptable, touchez +, collez, puis nommez le script « Mes prospects ».",
+        "Dans Raccourcis, ouvrez votre raccourci et copiez le code écrit dans En-têtes (Headers).", "Revenez dans Scriptable, touchez ▶ et collez ce code.",
+        "Sur l'écran d'accueil, ajoutez le widget Scriptable, format moyen.", "Appuyez longtemps dessus, touchez Modifier le widget (Edit Widget) et choisissez « Mes prospects » dans Script."].map((t) => el("li", {}, t)))),
     el("section", {}, el("h2", {}, "Vos données"), el("p", {}, "Un fichier avec tous vos prospects, à ouvrir dans Numbers ou Excel."),
       el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects"))].filter(Boolean));
 }

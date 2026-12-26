@@ -62,6 +62,8 @@ with sync_playwright() as pw:
         pg.goto(CRM + "/#/reglages"); pg.click("text=Créer mon code"); pg.wait_for_selector(".a-copier"); photo("t6-raccourci"); c1 = pg.locator(".a-copier code").last.inner_text()
         s, t = chiffres(c1); verifie("chiffres : quatre lignes, aucun nom ni numéro", s == 200 and len(t.split("\n")) == 4 and "Démos vues, à appeler : 1" in t and u not in t); print(t)
         verifie("chiffres : code jamais renvoyé, écriture refusée", "code_chiffres" not in json.dumps(api("contexte")[1]) and chiffres(c1, "POST")[0] == 401)
+        pg.evaluate("Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t) => { window.copie = t; } } })"); pg.click("text=Copier le programme"); pg.wait_for_selector("text=Programme copié"); photo("t7-widget")
+        verifie("widget : programme copié, sans aucun code dedans", "new ListWidget()" in pg.evaluate("window.copie") and c1 not in pg.evaluate("window.copie"))
         c2 = api("code", "POST", {})[1]["code"]; verifie("nouveau code : l'ancien est coupé", chiffres(c1)[0] == 401 and chiffres(c2)[0] == 200)
         # Comparaison
         verifie("réglages faux refusés", api("contexte", "PUT", {**garde, "relance_jours": "", "modele_b": "sans lien"})[1].get("champs", {}).keys() == {"relance_jours", "modele_b"})

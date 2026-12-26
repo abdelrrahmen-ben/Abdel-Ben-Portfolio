@@ -66,6 +66,10 @@ Ensuite, dans deux fenêtres du Terminal :
 Réglages, « Créer mon code » : donne une adresse et un code pour l'application Raccourcis. Ils affichent seulement quatre nombres, jamais de nom ni de numéro.
 Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plus.
 
+## Widget iPhone
+
+`public/widget.js` se copie depuis Réglages et se colle dans l'application gratuite Scriptable. Il lit la même adresse, avec le même code que le raccourci, gardé dans le trousseau de l'iPhone.
+
 ## Recherche de plombiers
 
 Sources publiques, gratuites et sans clé, interrogées directement par votre navigateur :
