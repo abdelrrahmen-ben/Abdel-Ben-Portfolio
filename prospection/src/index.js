@@ -132,7 +132,7 @@ async function marquerEnvoye(base, p, d) {
   const suivante = quoi !== "libre" && relances < Number(r.relances_max) ? jourPlus(jour, Number(r.relance_jours)) : null;
   await base.batch([
     base.prepare("UPDATE prospects SET message_envoye_le = ?, statut = ?, relances = ?, relance_le = ?, variante = ?, modifie_le = ? WHERE id = ?")
-      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, relances, suivante, p.variante || (d.variante === "B" ? "B" : "A"), le, p.id),
+      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, relances, suivante, p.variante || (p.site ? "S" : d.variante === "B" ? "B" : "A"), le, p.id),
     evenement(base, p.id, quoi === "relance" ? "relance" : "message", d.canal),
   ]);
   return reponse(200, presenter(await lire(base, p.id)));
@@ -172,9 +172,9 @@ async function enregistrerReglages(base, d) {
     if (d[cle] === "" || !Number.isInteger(n) || n < min || n > max) champs[cle] = `Un nombre entre ${min} et ${max}.`;
     valeurs[cle] = String(n);
   }
-  for (const cle of ["modele", "modele_b", "modele_relance"]) {
+  for (const cle of ["modele", "modele_site", "modele_b", "modele_relance"]) {
     const t = typeof d[cle] === "string" ? d[cle].trim() : "";
-    if ((t || cle !== "modele_b") && (!t.includes("{lien}") || t.length > 1500)) champs[cle] = "Le modèle doit contenir {lien} et faire 1 500 caractères au plus.";
+    if ((t || cle !== "modele_b") && (!/\{lien(_demo)?\}/.test(t) || t.length > 1500)) champs[cle] = "Le modèle doit contenir {lien_demo} et faire 1 500 caractères au plus.";
     valeurs[cle] = t;
   }
   if (Object.keys(champs).length) return erreur(400, "Vérifiez les champs signalés.", { champs });

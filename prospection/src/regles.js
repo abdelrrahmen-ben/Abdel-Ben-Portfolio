@@ -40,12 +40,26 @@ export const REGLAGES = {
 {lien}
 
 Avez-vous pu la regarder ? Si ce n'est pas pour vous, répondez « non » et je ne vous recontacte plus.`,
-  modele: `{bonjour}, je suis Abdel Ben, je crée des sites internet pour les artisans.
+  modele: `Bonjour,
 
-Je n'ai pas trouvé de site pour {entreprise}, alors j'ai préparé une démo à votre nom pour vous montrer ce que ça donnerait :
-{lien}
+Quand quelqu'un a un problème chez lui, il cherche vite un {métier} sur son téléphone et appelle celui qui lui inspire confiance. En cherchant {entreprise}, je n'ai pas trouvé de site où voir votre travail et vous appeler directement.
 
-Dites-moi ce que vous en pensez. Et si vous préférez que je ne vous recontacte pas, répondez « non » et j'arrête là.`,
+J'ai donc préparé un aperçu à votre nom :
+{lien_demo}
+
+Est-ce qu'il vous ressemble ? Votre avis m'intéresse.
+
+Abdel, créateur de sites pour artisans`,
+  modele_site: `Bonjour,
+
+{métier} {zone} : c'est un travail qui mérite d'être bien montré. En visitant votre site, je me suis dit qu'il ne vous mettait pas assez en valeur.
+
+J'ai donc préparé un aperçu plus moderne à votre nom :
+{lien_demo}
+
+Comparez avec le vôtre, sur votre téléphone. Qu'est-ce que vous en pensez ?
+
+Abdel, créateur de sites pour artisans`,
 };
 
 export const norme = (t) =>
@@ -83,6 +97,12 @@ export function verifier(d, creation) {
   if (champs.email && !/^[^\s@<>"?&]+@[^\s@<>"?&]+\.[^\s@<>"?&]+$/.test(champs.email)) erreurs.email = "Adresse email incomplète.";
   if (champs.email) champs.email = champs.email.toLowerCase();
   if (champs.lien_google && !/^https:\/\/([a-z0-9-]+\.)*(google\.(com|fr)|goo\.gl)\//i.test(champs.lien_google)) erreurs.lien_google = "Collez un lien Google Maps.";
+  if (d.site !== undefined) {
+    const t = String(d.site).trim(), hote = URL.parse(/^https?:\/\//i.test(t) ? t : "https://" + t)?.hostname || "";
+    if (!t) champs.site = "";
+    else if (hote.length <= 100 && /^([a-z0-9-]+\.)+[a-z][a-z0-9-]+$/.test(hote)) champs.site = hote; // l'adresse seule, sans la page
+    else erreurs.site = "Adresse incomplète, par exemple : plomberie-martin.fr";
+  }
   if (d.services !== undefined) {
     if (!Array.isArray(d.services) || d.services.some((s) => !Object.hasOwn(SERVICES, s))) erreurs.services = "Service inconnu.";
     else if (!d.services.length) erreurs.services = "Cochez au moins un service."; // vide en base veut dire « tous »

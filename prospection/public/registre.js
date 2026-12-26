@@ -51,15 +51,17 @@ const MESSAGERIES = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|ora
 // Une adresse à son propre nom de domaine annonce presque toujours un site.
 export const emailPerso = (email) => !!email && !MESSAGERIES.test(email);
 
-/* Une ligne de la liste RGE → une fiche, ou null si elle n'a pas de téléphone ou déclare déjà un site. */
+/* Une ligne de la liste RGE → une fiche, ou null si elle n'a pas de téléphone. « declare » : le site qu'elle annonce elle-même. */
 export function certifiee(l) {
-  const tel = (l.telephone || "").match(/(?:\+33|0)[\s.]*[1-9](?:[\s.-]*\d{2}){4}/)?.[0];
-  if (!tel || !l.siret || !l.nom_entreprise || !l.commune || (l.site_internet && !ANNUAIRES.test(l.site_internet))) return null;
+  const tels = (l.telephone || "").match(/(?:\+33|0)[\s.]*[1-9](?:[\s.-]*\d{2}){4}/g) || [];
+  const tel = tels.find((t) => /^(\+33|0)[\s.]*[67]/.test(t)) || tels[0]; // le portable d'abord : WhatsApp marche
+  if (!tel || !l.siret || !l.nom_entreprise || !l.commune) return null;
   const email = (l.email || "").trim(), valable = /^[^\s@<>"?&]+@[^\s@<>"?&]+\.[^\s@<>"?&]+$/.test(email);
   return {
     siret: l.siret, entreprise: casse(l.nom_entreprise, true).slice(0, 120), ville: casse(l.commune).slice(0, 80), cp: l.code_postal || "",
     adresse: casse(l.adresse || "").slice(0, 160), telephone: tel, email: valable ? email : "",
     portable: /^(\+33|0)[\s.]*[67]/.test(tel), siteProbable: valable && emailPerso(email),
+    declare: l.site_internet && !ANNUAIRES.test(l.site_internet) ? l.site_internet.trim().toLowerCase().match(/^(?:https?:\/\/)?((?:[a-z0-9-]+\.)+[a-z]{2,})/)?.[1] || "" : "",
   };
 }
 
@@ -111,8 +113,9 @@ export async function localiser({ ville, code }) {
   return { centre, autres };
 }
 
-/* Plombiers certifiés, avec téléphone et sans site déclaré : tous d'un coup, portables d'abord, « site probable » à la fin. */
-export async function certifies(centre, rayon) {
+/* Plombiers certifiés, avec téléphone : tous d'un coup, portables d'abord.
+   avecSite : ceux qui ont un site en premier. Sinon, ceux qui en déclarent un sont écartés et les « site probable » vont à la fin. */
+export async function certifies(centre, rayon, avecSite) {
   const parSiren = new Map(), domaines = new Map(), cps = new Set();
   let url = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?" + new URLSearchParams({
     size: 5000, geo_distance: `${centre.centre.join()},${rayon * 1000}`, select: "siret,nom_entreprise,adresse,code_postal,commune,telephone,email,site_internet,domaine" });
@@ -123,8 +126,13 @@ export async function certifies(centre, rayon) {
       domaines.set(cle, [...(domaines.get(cle) || []), l.domaine || ""]);
       if (!/chauff|chaudi|pompe|eau/i.test(l.domaine || "")) continue;
       const f = certifiee(l), s = cle;
-      if (!f) parSiren.set(s, null); // un site déclaré sur une seule certification suffit à l'écarter
+      if (!f) parSiren.set(s, null);
       else if (!parSiren.has(s)) parSiren.set(s, f);
+      else if (parSiren.get(s)) { // une entreprise a souvent plusieurs lignes : on garde le portable et le site de n'importe laquelle
+        const g = parSiren.get(s);
+        g.declare ||= f.declare;
+        if (f.portable && !g.portable) Object.assign(g, { telephone: f.telephone, portable: true });
+      }
       if (f) cps.add(f.cp);
     }
     url = d.next?.startsWith("https://data.ademe.fr/") ? d.next : "";
@@ -136,8 +144,8 @@ export async function certifies(centre, rayon) {
       total = d.total_pages;
       for (const r of d.results) if (r.statut_diffusion === "O" && !r.opposition_diffusion_commerciale) permis.set(r.siren, r);
     }
-  const ordre = (f) => f.siteProbable * 2 + !f.portable;
-  const retenues = [...parSiren].filter(([s, f]) => f && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
+  const ordre = (f) => (!!(f.siteProbable || f.declare) !== !!avecSite) * 2 + !f.portable;
+  const retenues = [...parSiren].filter(([s, f]) => f && (avecSite || !f.declare) && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
     .map(([s, f]) => ({ ...f, ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
   return (await saines(retenues)).sort((a, b) => ordre(a) - ordre(b));
 }

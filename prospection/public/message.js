@@ -1,10 +1,16 @@
+// « Lyon » → « à Lyon », « Les Ulis » → « aux Ulis », « Le Mans » → « au Mans »
+const aVille = (v) => (/^les /i.test(v) ? "aux " + v.slice(4) : /^le /i.test(v) ? "au " + v.slice(3) : v && "à " + v);
+
 /* Message de premier contact et liens d'envoi. Rien ne part tout seul : c'est vous qui appuyez sur Envoyer. */
 export function ecrire(modele, p) {
   const mots = {
     bonjour: p.prenom ? `Bonjour ${p.prenom}` : "Bonjour",
-    prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, lien: p.lien,
+    prenom: p.prenom, entreprise: p.entreprise || "votre entreprise", ville: p.ville, lien: p.lien, lien_demo: p.lien,
+    métier: (p.activite || "artisan").toLowerCase(), zone: aVille(p.ville || ""),
   };
-  return modele.replace(/\{(\w+)\}/g, (tout, cle) => (Object.hasOwn(mots, cle) ? mots[cle] : tout));
+  return modele.replace(/\{([\wéè]+)\}/g, (tout, cle) => (Object.hasOwn(mots, cle) ? mots[cle] || "" : tout))
+    .replace(/^ +| +$/gm, "").replace(/ {2,}/g, " ") // une info absente ne laisse pas de trou
+    .replace(/^\p{Ll}/gmu, (c, i, t) => (t.startsWith("http", i) ? c : c.toUpperCase()));
 }
 
 export function liensEnvoi(p, texte) {
@@ -21,7 +27,7 @@ export const EN_ATTENTE = ["message_envoye", "demo_consultee", "relance"];
 // Premier message, relance, ou discussion libre une fois qu'il a répondu.
 export const etape = (p) => (!p.message_envoye_le ? "premier" : EN_ATTENTE.includes(p.statut) ? "relance" : "libre");
 // Un prospect garde toujours le même message, A ou B. Sans message B, tout le monde reçoit A.
-export const variante = (p, r) => p.variante || (r.modele_b && parseInt(p.id[0], 16) % 2 ? "B" : "A");
+export const variante = (p, r) => p.variante || (p.site ? "S" : r.modele_b && parseInt(p.id[0], 16) % 2 ? "B" : "A");
 
 /* Ce qu'il y a à faire aujourd'hui, un prospect n'apparaissant que dans un seul groupe. « jour » : 2026-12-29. */
 export function aFaire(prospects, jour, jourDe, relancesMax) {

@@ -1,4 +1,4 @@
-import { domaines, parleDe } from "../public/sites.js";
+import { domaines, parleDe, portableDe } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -27,9 +27,14 @@ test("fiche : champs obligatoires, champs inconnus écartés", () => {
 test("message : rien d'inventé, aucune accolade, liens complets", () => {
   const p = { entreprise: "Dupont & Fils", prenom: "", ville: "Lyon", lien: "https://plomberie.abdelben.fr/?prospect=abc", telephone: "+33612345678", email: "a@b.fr" };
   const t = ecrire(REGLAGES.modele, p);
-  assert.match(t, /^Bonjour, je suis Abdel Ben/);
-  assert.doesNotMatch(t, /[{}]/);
-  assert.match(t, /ne vous recontacte pas/);
+  assert.match(t, /cherche vite un artisan sur/); // activité absente : la phrase reste juste
+  assert.match(t, /En cherchant Dupont & Fils, je n'ai pas trouvé/);
+  for (const [activite, ville, debut] of [["Plombier", "Lyon", "Plombier à Lyon : c'est"], ["Plombier chauffagiste", "Les Ulis", "Plombier chauffagiste aux Ulis :"], ["Plombier", "Le Mans", "Plombier au Mans :"], ["Plombier", "", "Plombier : c'est"]])
+    assert.ok(ecrire(REGLAGES.modele_site, { ...p, activite, ville }).includes("\n\n" + debut), debut);
+  for (const m of [REGLAGES.modele, REGLAGES.modele_site, REGLAGES.modele_relance]) for (const f of [p, { lien: p.lien }]) {
+    const x = ecrire(m, f);
+    assert.doesNotMatch(x, /[{}]|undefined|null| {2}/); assert.ok(x.includes("\n" + p.lien));
+  }
   const l = liensEnvoi(p, t);
   assert.equal(new URL(l.whatsapp).searchParams.get("text"), t);
   assert.equal(decodeURIComponent(l.sms.split("&body=")[1]), t);
@@ -82,10 +87,10 @@ test("métier : seulement des plombiers, services prouvés", () => {
   assert.equal(metier("PLOMBERIE LUC").activite, "Plombier");
   assert.ok(verifier({ services: [] }).erreurs.services);
 });
-test("certifiés : téléphone exigé, sites déclarés écartés", () => {
+test("certifiés : téléphone exigé, portable d'abord, site déclaré gardé", () => {
   const l = { siret: "12345678901234", nom_entreprise: "SANTOS PLOMBERIE", adresse: "1 RUE DU PUITS", code_postal: "91700", commune: "SAINTE-GENEVIEVE-DES-BOIS", telephone: "01 60 00 00 00 / 06 39 98 12 34", email: "a@orange.fr", site_internet: "https://www.qualit-enr.org/entreprises/x" };
-  assert.deepEqual(certifiee(l), { siret: l.siret, entreprise: "Santos Plomberie", ville: "Sainte-Genevieve-des-Bois", cp: "91700", adresse: "1 Rue du Puits", telephone: "01 60 00 00 00", email: "a@orange.fr", portable: false, siteProbable: false });
-  assert.equal(certifiee({ ...l, site_internet: "http://www.santos.fr" }), null);
+  assert.deepEqual(certifiee(l), { siret: l.siret, entreprise: "Santos Plomberie", ville: "Sainte-Genevieve-des-Bois", cp: "91700", adresse: "1 Rue du Puits", telephone: "06 39 98 12 34", email: "a@orange.fr", portable: true, siteProbable: false, declare: "" });
+  assert.equal(certifiee({ ...l, site_internet: "http://www.santos.fr/accueil" }).declare, "www.santos.fr");
   assert.equal(certifiee({ ...l, telephone: "" }), null);
   assert.equal(certifiee({ ...l, email: "contact@santos.fr", telephone: "0639981234" }).siteProbable, true);
   assert.equal(certifiee({ ...l, email: "illisible" }).email, "");
@@ -115,6 +120,17 @@ test("à faire aujourd'hui : chaque prospect dans un seul groupe, le bon", () =>
   assert.deepEqual(g, { vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], verifier: [l.averif] });
   assert.deepEqual([l.neuf, l.due, l.parle].map(etape), ["premier", "relance", "libre"]);
 });
+test("portable lu sur un site", () => {
+  for (const h of ['<a href="tel:+33639981234">Appeler</a>', "Tél : 01 60 00 00 00 ou 06.39.98.12.34", "+33 (0)6 39 98 12 34", "06&nbsp;39&nbsp;98&nbsp;12&nbsp;34"]) assert.equal(portableDe(h), "06 39 98 12 34", h);
+  for (const h of ["01 60 00 00 00", "06 12 34 56 78", "07 00 00 00 00", "SIRET 80639981234567", "<script>0639981234</script>", ""]) assert.equal(portableDe(h), "", h);
+});
+test("site à améliorer : adresse nettoyée, message à part, sans prétendre qu'il n'a pas de site", () => {
+  assert.equal(verifier({ site: " https://www.Santos-91.fr/contact?x=1 " }).champs.site, "www.santos-91.fr");
+  assert.equal(verifier({ site: "" }).champs.site, "");
+  for (const s of ["santos", "http://127.0.0.1", "javascript:alert(1)", "a b.fr"]) assert.ok(verifier({ site: s }).erreurs.site, s);
+  assert.equal(variante({ id: "1a", variante: "", site: "x.fr" }, { modele_b: "x" }), "S");
+  assert.ok(REGLAGES.modele_site.includes("{lien_demo}") && !REGLAGES.modele_site.includes("pas trouvé de site"));
+});
 test("comparaison : version stable, A sans deuxième message", () => {
   assert.equal(variante({ id: "1a", variante: "" }, { modele_b: "" }), "A");
   assert.equal(variante({ id: "1a", variante: "" }, { modele_b: "x" }), "B");
@@ -125,7 +141,7 @@ test("sites : adresses probables et preuve que la page est la sienne", () => {
   const f = { entreprise: "SARL Santos & Fils", cp: "91700", ville: "Sainte-Genevieve-des-Bois", siret: "12345678900011", telephone: "06 39 98 12 34", email: "contact@santos.fr" };
   const d = domaines(f);
   assert.equal(d[0], "santos.fr");
-  for (const x of ["santosetfils.fr", "santos-et-fils.com", "santos-et-fils-91.fr", "santosetfilsplomberie.fr"]) assert.ok(d.includes(x), x);
+  for (const x of ["santosetfils.fr", "santos-et-fils.com", "santos-et-fils-91.fr", "santos-et-fils91.fr", "santosetfilsplomberie.fr"]) assert.ok(d.includes(x), x);
   assert.ok(domaines({ ...f, email: "santos.plomberie@orange.fr" }).includes("santosplomberie.fr"));
   assert.ok(!domaines({ ...f, email: "a@orange.fr" }).includes("orange.fr"));
   for (const h of ["Tél. <b>06.39.98.12.34</b>", "+33 6 39 98 12 34", "SIREN 123 456 789", "Plombier à Sainte Geneviève des Bois", "Chauffagiste 91700"]) assert.ok(parleDe(h, f), h);

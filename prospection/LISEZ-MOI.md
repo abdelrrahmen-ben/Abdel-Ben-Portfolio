@@ -82,6 +82,10 @@ Les services sont cochés d'après les certifications et le nom. Les avis Google
 - **geo.api.gouv.fr** : position des villes.
 
 Un plombier qui a un site est écarté : site déclaré, email à son propre nom de domaine, ou site trouvé par l'outil.
+Dans la recherche, « Site internet » choisit entre les plombiers sans site et ceux dont le site est à améliorer. Le message s'adapte seul : si l'adresse du site est remplie sur la fiche, le modèle « s'il a déjà un site » est utilisé. Les deux modèles se changent dans Réglages.
+
+Seuls les plombiers joignables sur un portable sont proposés. L'outil prend le 06 ou 07 dans la liste officielle, sinon sur le site du plombier. S'il n'y a qu'un fixe, il est masqué et compté.
+
 Pour le trouver, l'outil essaie les adresses probables (nom de l'entreprise en .fr et .com) et vérifie que la page porte son téléphone, son SIREN, ou sa ville et son métier. Un site au nom très différent peut lui échapper : regardez Google Maps avant d'ajouter.
 Aucune liste ne garantit qu'une entreprise travaille encore : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre contrôle.
 
