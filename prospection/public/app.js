@@ -506,13 +506,33 @@ async function reglages() {
       el("a", { className: "bouton", href: "/api/export", download: "" }, "Télécharger mes prospects"))].filter(Boolean));
 }
 
+/* ---------- Clients prêts ---------- */
+async function prets() {
+  const n = ++rendu;
+  const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
+  if (n !== rendu) return;
+  ctx = c;
+  const choisis = prospects.filter((p) => p.source === "Sélection vérifiée");
+  const attente = aFaire(choisis, ctx.jour, jourDe, Number(ctx.reglages.relances_max)).envoyer.sort((a, b) => b.cree_le.localeCompare(a.cree_le));
+  page.replaceChildren(
+    el("h1", {}, "Clients prêts"),
+    el("p", {}, "Des plombiers vérifiés un par un. Ouvrez une fiche, relisez le message, envoyez."),
+    el("p", { className: "jour" }, el("b", {}, `${ctx.envoyes} sur ${ctx.reglages.limite_jour}`), " nouveaux contacts aujourd'hui"),
+    attente.length ? el("ul", { className: "fiches prets" }, attente.map((p) => el("li", {}, el("a", { href: "#/p/" + p.id },
+      el("span", { className: "fiche-nom" }, p.entreprise),
+      el("span", { className: "doux" }, `${p.ville} · ${lisible(p.telephone)}`),
+      el("span", { className: "statut" }, p.site ? "Site à améliorer" : "Sans site"),
+      el("span", { className: "doux" }, p.notes)))))
+      : el("p", { className: "vide" }, choisis.length ? "Tous ont reçu leur message. Demandez les 10 suivants à Claude." : "Aucun client prêt pour l'instant."));
+}
+
 /* ---------- Navigation ---------- */
 async function aller() {
   const [, vue, id] = location.hash.split("/");
   document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === (vue === "p" ? "#/" : "#/" + (vue || "")) ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   scrollTo(0, 0);
   const n = rendu + 1;
-  try { await (vue === "ajouter" ? ajouter() : vue === "chercher" ? chercher() : vue === "reglages" ? reglages() : vue === "p" ? fiche(id) : liste()); }
+  try { await (vue === "ajouter" ? ajouter() : vue === "prets" ? prets() : vue === "chercher" ? chercher() : vue === "reglages" ? reglages() : vue === "p" ? fiche(id) : liste()); }
   catch (e) {
     if (n === rendu) page.replaceChildren(el("p", { className: "alerte", role: "alert" }, e.message), el("button", { className: "bouton", onclick: aller }, "Réessayer"));
   }

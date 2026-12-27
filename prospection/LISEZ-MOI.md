@@ -70,6 +70,10 @@ Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plu
 
 `public/widget.js` se copie depuis Réglages et se colle dans l'application gratuite Scriptable. Il lit la même adresse, avec le même code que le raccourci, gardé dans le trousseau de l'iPhone.
 
+## Clients prêts
+
+La page « Prêts » montre les plombiers choisis et vérifiés à la main, tant que leur premier message n'est pas parti. Pour en ajouter : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis avec `--remote` (en ligne). Le fichier `liste.json` contient des coordonnées : ne le mettez jamais dans ce dossier. Un prospect déjà connu ou qui a refusé est écarté tout seul.
+
 ## Recherche de plombiers
 
 Sources publiques, gratuites et sans clé, interrogées directement par votre navigateur :

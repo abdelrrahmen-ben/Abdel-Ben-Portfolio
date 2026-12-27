@@ -1,3 +1,4 @@
+import { ordre } from "../outils/ajouter-prets.mjs";
 import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
@@ -169,4 +170,11 @@ test("nom exact et métier sans son numéro : à confirmer, sauf un homonyme d'u
   assert.ok(!peutEtre("Plombier à Saint-Marcel (27)", "cpc-plomberie.fr", f));
   assert.ok(peutEtre("Plomberie", "plombedy.fr", { entreprise: "Plombedy", cp: "78320" }));
   assert.ok(!peutEtre("Domaine à vendre", "plombedy.fr", { entreprise: "Plombedy", cp: "78320" }));
+});
+
+test("clients prêts : portable et note obligatoires, apostrophes protégées", () => {
+  const d = { entreprise: "L'Eau d'Ici", ville: "Lyon", telephone: "06 12 34 56 78", siret: "12345678900011", notes: "Vérifié" };
+  assert.match(ordre(d), /'L''Eau d''Ici'/);
+  assert.throws(() => ordre({ ...d, telephone: "01 12 34 56 78" }), /portable/);
+  assert.throws(() => ordre({ ...d, notes: "" }), /vérifié/);
 });
