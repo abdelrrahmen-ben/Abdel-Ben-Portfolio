@@ -15,6 +15,7 @@ export function ordre(d, le = new Date().toISOString()) {
   const { champs: c, erreurs } = verifier({ ...d, source: "Sélection vérifiée", site_verifie: true }, true);
   if (!/^\+33[67]/.test(c.telephone || "")) erreurs.telephone = "Il faut un portable.";
   if (!c.siret) erreurs.siret = "Numéro au registre manquant.";
+  if (c.prenom === undefined) erreurs.prenom = "Chercher le prénom du dirigeant au registre (\"\" s'il est introuvable).";
   if (!c.notes) erreurs.notes = "Écrire ce qui a été vérifié.";
   if (Object.keys(erreurs).length) throw new Error(`${d.entreprise} : ${JSON.stringify(erreurs)}`);
   const fiche = { ...c, id: randomUUID(), statut: "demo_generee", demo_code: randomBytes(16).toString("base64url"), cree_le: le, modifie_le: le };

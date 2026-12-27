@@ -173,8 +173,16 @@ test("nom exact et métier sans son numéro : à confirmer, sauf un homonyme d'u
 });
 
 test("clients prêts : portable et note obligatoires, apostrophes protégées", () => {
-  const d = { entreprise: "L'Eau d'Ici", ville: "Lyon", telephone: "06 12 34 56 78", siret: "12345678900011", notes: "Vérifié" };
+  const d = { entreprise: "L'Eau d'Ici", ville: "Lyon", telephone: "06 12 34 56 78", siret: "12345678900011", prenom: "Luc", notes: "Vérifié" };
   assert.match(ordre(d), /'L''Eau d''Ici'/);
   assert.throws(() => ordre({ ...d, telephone: "01 12 34 56 78" }), /portable/);
   assert.throws(() => ordre({ ...d, notes: "" }), /vérifié/);
+  assert.throws(() => ordre({ ...d, prenom: undefined }), /prénom/);
+});
+
+test("premier message : prénom du dirigeant, ou rien s'il manque", () => {
+  for (const m of [REGLAGES.modele, REGLAGES.modele_site]) {
+    assert.ok(ecrire(m, { prenom: "Luc" }).startsWith("Bonjour Luc,\n"));
+    assert.ok(ecrire(m, {}).startsWith("Bonjour,\n"));
+  }
 });

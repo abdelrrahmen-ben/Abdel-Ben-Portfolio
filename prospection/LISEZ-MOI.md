@@ -72,7 +72,7 @@ Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plu
 
 ## Clients prêts
 
-La page « Prêts » montre les plombiers choisis et vérifiés à la main, tant que leur premier message n'est pas parti. Pour en ajouter : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis avec `--remote` (en ligne). Le fichier `liste.json` contient des coordonnées : ne le mettez jamais dans ce dossier. Un prospect déjà connu ou qui a refusé est écarté tout seul.
+La page « Prêts » montre les plombiers choisis et vérifiés à la main, tant que leur premier message n'est pas parti. Pour en ajouter : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis avec `--remote` (en ligne). Le fichier `liste.json` contient des coordonnées : ne le mettez jamais dans ce dossier. Le prénom du dirigeant est demandé pour chacun (registre officiel). Un prospect déjà connu ou qui a refusé est écarté tout seul.
 
 ## Recherche de plombiers
 

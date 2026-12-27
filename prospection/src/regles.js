@@ -40,7 +40,7 @@ export const REGLAGES = {
 {lien}
 
 Avez-vous pu la regarder ? Si ce n'est pas pour vous, répondez « non » et je ne vous recontacte plus.`,
-  modele: `Bonjour,
+  modele: `{bonjour},
 
 Quand quelqu'un a un problème chez lui, il cherche vite un {métier} sur son téléphone et appelle celui qui lui inspire confiance. En cherchant {entreprise}, je n'ai pas trouvé de site où voir votre travail et vous appeler directement.
 
@@ -50,14 +50,14 @@ J'ai donc préparé un aperçu à votre nom :
 Est-ce qu'il vous ressemble ? Votre avis m'intéresse.
 
 Abdel, créateur de sites pour artisans`,
-  modele_site: `Bonjour,
+  modele_site: `{bonjour},
 
 {métier} {zone} : c'est un travail qui mérite d'être bien montré. En visitant votre site, je me suis dit qu'il ne vous mettait pas assez en valeur.
 
 J'ai donc préparé un aperçu plus moderne à votre nom :
 {lien_demo}
 
-Comparez avec le vôtre, sur votre téléphone. Qu'est-ce que vous en pensez ?
+Comparez avec le vôtre, sur votre téléphone ou ordinateur. Qu'est-ce que vous en pensez ?
 
 Abdel, créateur de sites pour artisans`,
 };
