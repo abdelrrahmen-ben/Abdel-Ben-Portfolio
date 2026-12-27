@@ -3,7 +3,7 @@
    - Demo : ce que la démo plomberie peut demander, et rien d'autre. Elle n'a pas accès à la base. */
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
-import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, verifier } from "./regles.js";
+import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
 import { EN_ATTENTE, aFaire, etape } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
@@ -76,7 +76,7 @@ async function creer(base, d) {
   const double = await doublon(base, champs);
   if (double && (double.certain || !d.forcer)) return erreur(409, `Déjà dans vos prospects : ${double.entreprise} (${double.ville}).`, { doublon: double });
   const le = maintenant();
-  const fiche = { ...champs, id: crypto.randomUUID(), statut: champs.siret ? "a_verifier" : "demo_generee", demo_code: code(), cree_le: le, modifie_le: le };
+  const fiche = { ...champs, id: crypto.randomUUID(), statut: champs.siret && !champs.site_verifie ? "a_verifier" : "demo_generee", demo_code: code(), cree_le: le, modifie_le: le };
   const cles = Object.keys(fiche); // noms de colonnes fixés par verifier(), jamais par la requête
   await base.prepare(`INSERT INTO prospects (${cles}) VALUES (${cles.map(() => "?")})`).bind(...Object.values(fiche)).run();
   return reponse(201, presenter(await lire(base, fiche.id)));
@@ -225,6 +225,21 @@ async function lirePage({ domaine }) {
   return new Response(html, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Page": html ? "lue" : bloquee ? "bloquee" : lente ? "lente" : "absente" } });
 }
 
+/* Recherche sur tout le web (moteur Tavily). Avec le secret CLE_RECHERCHE : 1 000 recherches gratuites par mois ; sans : accès d'essai, plus limité.
+   Seuls partent le nom de l'entreprise et sa ville. */
+async function chercherWeb(env, { requete }) {
+  if (typeof requete !== "string" || !requete.trim() || requete.length > 250) return erreur(400, "Demande illisible.");
+  const r = await fetch("https://api.tavily.com/search", {
+    method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({ query: requete, max_results: 10, country: "france" }),
+    headers: { "Content-Type": "application/json", ...(env.CLE_RECHERCHE ? { Authorization: `Bearer ${env.CLE_RECHERCHE}` } : { "X-Tavily-Access-Mode": "keyless" }) },
+  }).catch(() => null);
+  if (!r?.ok) {
+    console.error("Recherche web", r?.status, (await r?.text().catch(() => ""))?.slice(0, 200));
+    return [401, 429, 432, 433].includes(r?.status) ? erreur(429, "Le moteur de recherche web refuse d'autres vérifications pour l'instant.") : erreur(502, "Le moteur de recherche web ne répond pas.");
+  }
+  return reponse(200, parHote((await r.json()).results));
+}
+
 /* Chiffres du jour pour le raccourci iPhone, sans mot de passe mais avec un code à part. Jamais de nom ni de numéro.
    Seule l'empreinte du code est gardée ; en créer un nouveau coupe l'ancien. */
 async function creerCode(base) {
@@ -260,6 +275,7 @@ async function api(requete, env, chemin) {
   if (chemin === "etats" && m === "POST") return etats(base, d);
   if (chemin === "code" && m === "POST") return creerCode(base);
   if (chemin === "page" && m === "POST") return lirePage(d);
+  if (chemin === "web" && m === "POST") return chercherWeb(env, d);
   if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {

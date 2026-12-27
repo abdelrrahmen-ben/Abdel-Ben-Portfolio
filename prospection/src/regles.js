@@ -143,3 +143,15 @@ export const celluleCsv = (v) => {
   const t = String(v ?? "");
   return `"${(/^[=+\-@\t\r]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`;
 };
+
+// Annuaires et réseaux : ils parlent de tout le monde, ce n'est jamais son site.
+const ANNUAIRES = /(^|\.)(pagesjaunes|mappy|pappers|societe|linkedin|facebook|instagram|youtube|google|bing|hoodspot|europages|guide-artisan|qualit-enr|infogreffe|verif|houzz|leboncoin|travaux|starofservice|habitatpresto|e-pro|meilleur-artisan|depanneo|justacote|manageo|tavily|wikipedia|annuairefrancais|cylex|118712|118000|yelp|trustpilot|lefigaro)\.[a-z]+$/;
+/* Résultats du moteur de recherche → un site par ligne, avec tout ce qui a été lu dessus. */
+export function parHote(resultats) {
+  const hotes = new Map();
+  for (const { url, content } of resultats || []) {
+    const hote = URL.parse(url)?.hostname.replace(/^www\./, "");
+    if (hote && /^([a-z0-9-]+\.)+[a-z]{2,}$/.test(hote) && !ANNUAIRES.test(hote)) hotes.set(hote, `${hotes.get(hote) || ""} ${content || ""}`.slice(0, 6000));
+  }
+  return [...hotes].map(([hote, texte]) => ({ hote, texte }));
+}

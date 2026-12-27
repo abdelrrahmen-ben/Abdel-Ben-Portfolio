@@ -22,7 +22,7 @@ const page = (statut, message) => new Response(`<!DOCTYPE html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Connexion</title>
-<meta name="theme-color" content="#2B2420">
+<meta name="theme-color" content="#F6F2EA">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="/style.css">

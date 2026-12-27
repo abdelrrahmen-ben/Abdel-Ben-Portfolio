@@ -1,12 +1,13 @@
 import { ordre } from "../outils/ajouter-prets.mjs";
-import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe } from "../public/sites.js";
+import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonNom } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
-import { celluleCsv, jourParis, jourPlus, norme, telephone, verifier, REGLAGES } from "../src/regles.js";
+import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
 import { aFaire, ecrire, estFixe, etape, variante, liensEnvoi, lisible } from "../public/message.js";
+import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
-import { casse, certifiee, fiche, metier, plombier, horsBodacc } from "../public/registre.js";
+import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
 
 test("téléphone", () => {
   for (const t of ["06 12 34 56 78", "0612345678", "+33 6 12 34 56 78", "0033612345678", "+33 (0)6.12.34.56.78"]) assert.equal(telephone(t), "+33612345678");
@@ -65,19 +66,10 @@ test("connexion : seul le bon mot de passe ouvre, et la session ne se falsifie p
   assert.equal((await essai("court", { ...env, MOT_DE_PASSE: "court" })).status, 503);
   assert.equal((await essai("un-long-mot-de-passe", { ...env, ESSAIS: { limit: async () => ({ success: false }) } })).status, 429);
 });
-test("registre : noms lisibles, fermés et refus écartés", () => {
+test("registre : noms lisibles", () => {
   for (const [a, b] of [["MLS PLOMBERIE DE L'EST", "MLS Plomberie de l'Est"], ["SOS FUITE D'EAU - ENERGIA", "SOS Fuite d'Eau - Energia"], ["N.C.H. ET ASSOCIES", "N.C.H. et Associes"], ["LES GAZ ET CIE", "Les Gaz et CIE"], ["FABRICE MARTEL", "Fabrice Martel"], ["DEBOUCHAGE 7", "Debouchage 7"]]) assert.equal(casse(a, true), b);
   assert.equal(casse("GEX"), "Gex");
   assert.equal(casse("VILLEFRANCHE-SUR-SAONE"), "Villefranche-sur-Saone");
-  const e = { siret: "12345678901234", etat_administratif: "A", statut_diffusion_etablissement: "O", activite_principale: "43.22A", caractere_employeur: "O", libelle_commune: "LYON", code_postal: "69003", adresse: "19 RUE DE L'ABONDANCE 69003 LYON" };
-  const r = { nom_complet: "DUPONT PLOMBERIE (DP)", etat_administratif: "A", statut_diffusion: "O", opposition_diffusion_commerciale: false, matching_etablissements: [{ ...e, siret: "1", etat_administratif: "F" }, e] };
-  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance", nomComplet: "DUPONT PLOMBERIE (DP)", activite: "Plombier", services: ["fuite", "salle-de-bain", "debouchage"] });
-  assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, liste_enseignes: ["CHEZ MARIO"] }] }).entreprise, "Chez Mario");
-  assert.equal(fiche({ ...r, nom_complet: "ECO HABITAT" }), null);
-  assert.equal(fiche({ ...r, opposition_diffusion_commerciale: true }), null);
-  assert.equal(fiche({ ...r, statut_diffusion: "P" }), null);
-  assert.equal(fiche({ ...r, etat_administratif: "C" }), null);
-  assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, etat_administratif: "F" }] }), null);
 });
 test("métier : seulement des plombiers, services prouvés", () => {
   const pac = "Pompe à chaleur : chauffage", gaz = "Chaudière condensation ou micro-cogénération gaz ou fioul";
@@ -185,4 +177,35 @@ test("premier message : prénom du dirigeant, ou rien s'il manque", () => {
     assert.ok(ecrire(m, { prenom: "Luc" }).startsWith("Bonjour Luc,\n"));
     assert.ok(ecrire(m, {}).startsWith("Bonjour,\n"));
   }
+});
+
+test("patron : le président ou le gérant, rien si l'on hésite", () => {
+  const p = (prenoms, nom, qualite, type_dirigeant = "personne physique") => ({ prenoms, nom, qualite, type_dirigeant });
+  assert.deepEqual(patron([p("JULIEN PAUL", "PEREZ (PEREZ)", "Gérant")]), { prenom: "Julien", nom: "Perez" });
+  assert.equal(patron([p("LAETITIA", "ALVES", "Directeur Général"), p("OLIVIER", "ALVES", "Président de SAS")]).prenom, "Olivier");
+  assert.equal(patron([p("PAWEL PIOTR", "WYRAZIK", null)]).prenom, "Pawel");
+  assert.equal(patron([p("A", "X", "Gérant"), p("B", "X", "Gérant")]).prenom, "");
+  assert.equal(patron([p(undefined, "HOLDING", "Président", "personne morale")]).prenom, "");
+  assert.equal(patron(undefined).prenom, "");
+});
+test("recherche automatique : dans le doute, écarté", () => {
+  const f = { siret: "12345678901234", entreprise: "Dupont Plomberie", ville: "Lyon", portable: true, telephone: "06 39 98 12 34", services: ["fuite"], activite: "Plombier", prenom: "Luc" };
+  assert.ok(juger(f, null).ok);
+  assert.ok(!juger(f, undefined).ok && juger(f, undefined).passager);
+  assert.ok(!juger(f, { domaine: "a.fr", sur: false }).ok);
+  assert.ok(!juger(f, { domaine: "a.fr", sur: true, vieux: false }).ok);
+  assert.ok(juger(f, { domaine: "a.fr", sur: true, vieux: true }).ok);
+  assert.ok(!juger({ ...f, portable: false }, null).ok);
+  const fixe = { ...f, portable: false, telephone: "01 60 00 00 00" }, site = { domaine: "a.fr", sur: true, vieux: true, portable: "06 39 98 12 35" };
+  assert.ok(juger(fixe, site).ok);
+  const { champs, erreurs } = verifier(preparer(fixe, site, juger(fixe, site).raison, "27/12/2026"), true);
+  assert.deepEqual(erreurs, {});
+  assert.equal(champs.telephone, "+33639981235"); assert.equal(champs.site, "a.fr"); assert.equal(champs.site_verifie, 1);
+});
+test("recherche web : annuaires écartés, nom reconnu dans l'adresse, nom commercial essayé", () => {
+  assert.deepEqual(parHote([{ url: "https://www.pagesjaunes.fr/x", content: "a" }, { url: "https://fr.mappy.com/x" }, { url: "https://www.jjr.fr/a", content: "un" }, { url: "https://jjr.fr/b", content: "deux" }, { url: "pas une adresse" }]).map((x) => [x.hote, x.texte.trim()]), [["jjr.fr", "un deux"]]);
+  assert.ok(porteSonNom("jjrplomberiechauffage.fr", { entreprise: "Jeanne-Rose Jeremy", nomComplet: "JEREMY JEANNE-ROSE" }));
+  assert.ok(porteSonNom("eco-roy.fr", { entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)" }));
+  assert.ok(!porteSonNom("oceaneplomberie.fr", { entreprise: "Plomberie Perez Julien" }));
+  assert.ok(domaines({ entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)", cp: "75012", email: "" }).includes("eco-roy.fr"));
 });

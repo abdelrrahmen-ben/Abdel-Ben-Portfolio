@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         fiche(relance); verifie("fiche : attendre demain", "écrit aujourd'hui" in pg.locator(".attente").inner_text() and pg.locator("#message").count() == 0)
         sql(recule(relance, 5) + recule(vu, 5) + recule(repond, 5) + recule(non, 5) + f"UPDATE prospects SET statut = 'demo_consultee', relance_le = date('now', '+3 days') WHERE id = '{vu}'; INSERT INTO evenements (prospect_id, type, le) VALUES ('{vu}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 hour'));")
         pg.goto("about:blank"); pg.goto(CRM + "/"); pg.wait_for_selector(".groupe"); photo("t1-aujourdhui")
-        verifie("liste du jour : bons groupes", f"Vu {u}" in groupe("Ont vu leur démo").inner_text() and f"Neuf {u}" in groupe("Premier message à envoyer").inner_text() and "À relancer" in pg.locator("main").inner_text())
+        verifie("liste du jour : bons groupes", f"Vu {u}" in groupe("Ont vu leur démo").inner_text() and f"Neuf {u}" in groupe("Clients prêts").inner_text() and "À relancer" in pg.locator("main").inner_text())
         verifie("rien ne dépasse", not pg.evaluate("document.documentElement.scrollWidth > innerWidth"))
         fiche(relance); pg.wait_for_selector("#message"); photo("t2-relance")
         verifie("modèle de relance, 1 sur 2", "je reviens vers vous" in pg.input_value("#message") and lire(relance)["lien"] in pg.input_value("#message") and pg.locator("text=Relance 1 sur 2").count() == 1)

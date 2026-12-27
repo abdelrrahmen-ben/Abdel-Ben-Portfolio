@@ -32,17 +32,12 @@ export function metier(nom, domaines = []) {
   };
 }
 
-/* Une entreprise du registre → une fiche, ou null si elle est fermée, sans salarié, ou si elle refuse la diffusion ou la prospection. */
-export function fiche(r) {
-  if (r.etat_administratif !== "A" || r.statut_diffusion !== "O" || r.opposition_diffusion_commerciale) return null;
-  const e = (r.matching_etablissements || []).find((x) => x.etat_administratif === "A" && x.statut_diffusion_etablissement === "O" && x.activite_principale === "43.22A" && x.caractere_employeur === "O");
-  if (!e || !e.libelle_commune) return null;
-  const nom = e.liste_enseignes?.[0] || e.nom_commercial || r.nom_complet.replace(/ \(.*\)$/, "");
-  if (!plombier(`${nom} ${r.nom_complet}`, e.activite_principale)) return null;
-  return {
-    siret: e.siret, entreprise: casse(nom, true).slice(0, 120), ville: casse(e.libelle_commune).slice(0, 80), cp: e.code_postal || "",
-    adresse: casse((e.adresse || "").replace(/ \d{5} .*$/, "")).slice(0, 160), nomComplet: r.nom_complet, ...metier(`${nom} ${r.nom_complet}`),
-  };
+/* Le prénom et le nom du patron, lus au registre. Rien si l'on ne sait pas lequel choisir (deux gérants, par exemple). */
+export function patron(dirigeants = []) {
+  const gens = dirigeants.filter((d) => d.type_dirigeant === "personne physique" && d.prenoms && !/commissaire/i.test(d.qualite || ""));
+  const chefs = gens.filter((d) => /pr[ée]sident|g[ée]rant/i.test(d.qualite || "")), choix = chefs.length ? chefs : gens;
+  if (choix.length !== 1) return { prenom: "", nom: "" };
+  return { prenom: casse(choix[0].prenoms.split(/[\s,]+/)[0]).slice(0, 60), nom: casse((choix[0].nom || "").replace(/ \(.*/, "")).slice(0, 60) };
 }
 
 const ANNUAIRES = /qualit-enr\.org|pagesjaunes\.fr|facebook\.com|instagram\.com/i; // ce n'est pas un site à elle
@@ -113,9 +108,8 @@ export async function localiser({ ville, code }) {
   return { centre, autres };
 }
 
-/* Plombiers certifiés, avec téléphone : tous d'un coup, portables d'abord.
-   avecSite : ceux qui ont un site en premier. Sinon, ceux qui en déclarent un sont écartés et les « site probable » vont à la fin. */
-export async function certifies(centre, rayon, avecSite) {
+/* Plombiers certifiés, avec téléphone : tous d'un coup. D'abord ceux qui ont un portable et n'annoncent pas de site. */
+export async function certifies(centre, rayon) {
   const parSiren = new Map(), domaines = new Map(), cps = new Set();
   let url = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?" + new URLSearchParams({
     size: 5000, geo_distance: `${centre.centre.join()},${rayon * 1000}`, select: "siret,nom_entreprise,adresse,code_postal,commune,telephone,email,site_internet,domaine" });
@@ -140,19 +134,12 @@ export async function certifies(centre, rayon, avecSite) {
   const permis = new Map(), codes = [...cps].filter((c) => /^\d{5}$/.test(c));
   for (let i = 0; i < codes.length; i += 40)
     for (let page = 1, total = 1; page <= total; page++) {
-      const d = await lire(REGISTRE + "search?" + new URLSearchParams({ est_rge: true, activite_principale: "43.22A,43.22B", etat_administratif: "A", code_postal: codes.slice(i, i + 40), per_page: 25, page, minimal: true }));
+      const d = await lire(REGISTRE + "search?" + new URLSearchParams({ est_rge: true, activite_principale: "43.22A,43.22B", etat_administratif: "A", code_postal: codes.slice(i, i + 40), per_page: 25, page, minimal: true, include: "dirigeants" }));
       total = d.total_pages;
       for (const r of d.results) if (r.statut_diffusion === "O" && !r.opposition_diffusion_commerciale) permis.set(r.siren, r);
     }
-  const ordre = (f) => (!!(f.siteProbable || f.declare) !== !!avecSite) * 2 + !f.portable;
-  const retenues = [...parSiren].filter(([s, f]) => f && (avecSite || !f.declare) && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
-    .map(([s, f]) => ({ ...f, nomComplet: permis.get(s).nom_complet, ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
+  const ordre = (f) => !f.portable * 2 + !!(f.siteProbable || f.declare);
+  const retenues = [...parSiren].filter(([s, f]) => f && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
+    .map(([s, f]) => ({ ...f, nomComplet: permis.get(s).nom_complet, ...patron(permis.get(s).dirigeants), ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
   return (await saines(retenues)).sort((a, b) => ordre(a) - ordre(b));
-}
-
-/* Autres plombiers du registre, avec au moins un salarié : { fiches, suite }, 25 entreprises lues par page. */
-export async function inscrits(centre, rayon, page) {
-  const [long, lat] = centre.centre;
-  const d = await lire(REGISTRE + "near_point?" + new URLSearchParams({ lat, long, radius: rayon, activite_principale: "43.22A", per_page: 25, page }));
-  return { fiches: await saines(d.results.map(fiche).filter(Boolean)), suite: page < Math.min(d.total_pages, 400) };
 }

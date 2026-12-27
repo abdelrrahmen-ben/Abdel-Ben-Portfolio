@@ -8,7 +8,9 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 |---|---|
 | `src/index.js` | Programme : API, limite du jour, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
-| `public/registre.js` | Recherche de plombiers dans les listes officielles |
+| `public/selection.js` | Recherche automatique : trouve, vérifie, ajoute |
+| `public/registre.js` | Lecture des listes officielles |
+| `public/sites.js` | Cherche si un plombier a déjà un site |
 | `src/acces.js` | Vérifie que c'est bien vous (mot de passe) |
 | `public/` | L'interface |
 | `migrations/` | Structure de la base de données |
@@ -34,7 +36,7 @@ Ensuite, dans deux fenêtres du Terminal :
     node --test tests/*.test.mjs
     python3 tests/parcours.py              (les deux programmes doivent tourner)
     python3 tests/relances.py              (avance le temps dans la base locale)
-    python3 tests/recherche.py             (interroge le vrai registre)
+    python3 tests/recherche.py             (vraies listes, moteur web simulé)
 
 ## Mise en ligne (dans cet ordre)
 
@@ -70,30 +72,25 @@ Code perdu ou téléphone volé : créez un nouveau code, l'ancien ne marche plu
 
 `public/widget.js` se copie depuis Réglages et se colle dans l'application gratuite Scriptable. Il lit la même adresse, avec le même code que le raccourci, gardé dans le trousseau de l'iPhone.
 
-## Clients prêts
+## Rechercher des clients
 
-La page « Prêts » montre les plombiers choisis et vérifiés à la main, tant que leur premier message n'est pas parti. Pour en ajouter : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis avec `--remote` (en ligne). Le fichier `liste.json` contient des coordonnées : ne le mettez jamais dans ce dossier. Le prénom du dirigeant est demandé pour chacun (registre officiel). Un prospect déjà connu ou qui a refusé est écarté tout seul.
+Page « Rechercher », bouton « Rechercher 10 clients ». L'outil part de la ville indiquée et élargit (10, 20, 35 puis 60 km) jusqu'à en trouver 10. La page doit rester ouverte pendant la recherche. Pour chaque plombier :
 
-## Recherche de plombiers
+1. **Liste des artisans RGE** (ADEME) : nom, portable, email. Seuls les plombiers sont gardés.
+2. **Registre des entreprises** : ouverte, n'a pas refusé la prospection, prénom du président ou du gérant (rien s'il y en a deux).
+3. **Bodacc** : pas de liquidation, redressement ni radiation.
+4. **Son site** : liste officielle des .fr, adresses probables, puis recherche sur tout le web (Tavily) avec son nom et son nom commercial. La page doit porter son numéro, ou sa ville et son métier.
 
-Sources publiques, gratuites et sans clé, interrogées directement par votre navigateur :
-Seuls les plombiers sont gardés : « plomb » dans le nom, ou code officiel 43.22A sans signe d'un autre métier (climatisation, énergie, rénovation, isolation).
-Les services sont cochés d'après les certifications et le nom. Les avis Google ne sont pas lus par l'outil : à regarder soi-même sur la fiche.
+Gardé : un portable, et pas de site ou un site non adapté au téléphone. Dans le doute, il est écarté, avec la raison affichée. Google Maps n'est pas lu (ses conditions l'interdisent) : un bouton sur la fiche l'ouvre.
+Les plombiers écartés sont retenus deux mois dans le navigateur, pour ne pas les revérifier.
 
-- **Liste des artisans RGE** (ADEME) : entreprises certifiées, avec téléphone. C'est le choix conseillé.
-- **Registre des entreprises** : écarte celles qui sont fermées ou qui refusent la prospection. Sert aussi pour « Autres, avec salariés », sans téléphone.
-- **Bodacc** : écarte les liquidations, redressements et radiations.
-- **geo.api.gouv.fr** : position des villes.
+**Moteur de recherche web.** Sans clé, l'accès d'essai de Tavily s'arrête après une quinzaine de recherches. Avec un compte gratuit (tavily.com, sans carte, 1 000 recherches par mois) :
 
-Un plombier qui a un site est écarté : site déclaré, email à son propre nom de domaine, ou site trouvé par l'outil.
-Dans la recherche, « Site internet » choisit entre les plombiers sans site et ceux dont le site est à améliorer. Le message s'adapte seul : si l'adresse du site est remplie sur la fiche, le modèle « s'il a déjà un site » est utilisé. Les deux modèles se changent dans Réglages.
+    npx -y wrangler@4 secret put CLE_RECHERCHE --config wrangler.jsonc
 
-Seuls les plombiers joignables sur un portable sont proposés. L'outil prend le 06 ou 07 dans la liste officielle, sinon sur le site du plombier. S'il n'y a qu'un fixe, il est masqué et compté.
+La liste des .fr est dans `public/noms-fr.txt`. À refaire tous les deux ou trois mois : `sh outils/noms-fr.sh 202702` (année et mois), puis remettre en ligne.
 
-Pour le trouver, l'outil cherche son nom et ses initiales dans la liste officielle des adresses en .fr (Afnic, données ouvertes, novembre 2026), essaie aussi les adresses probables en .fr et .com, puis ouvre la page pour vérifier qu'elle porte son téléphone, son SIREN, ou sa ville et son métier. Un site en .com au nom inattendu, ou en .fr sans mot du métier, peut encore lui échapper : regardez Google Maps avant d'ajouter.
-
-La liste est dans `public/noms-fr.txt`. À refaire tous les deux ou trois mois : `sh outils/noms-fr.sh 202702` (année et mois), puis remettre en ligne.
-Aucune liste ne garantit qu'une entreprise travaille encore : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre contrôle.
+Ajout à la main : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis avec `--remote` (en ligne). Ce fichier contient des coordonnées : jamais dans ce dossier.
 
 ## Base de données
 
