@@ -279,7 +279,7 @@ async function chercher() {
     const cases = coches(), rates = [];
     let faits = 0;
     for (const c of cases) {
-      const li = c.closest("li"), { etat, portable, siteProbable, declare, site, ...f } = li.fiche;
+      const li = c.closest("li"), { etat, portable, siteProbable, declare, nomComplet, site, ...f } = li.fiche;
       ajout.textContent = `Ajout ${faits + rates.length + 1} sur ${cases.length}…`;
       try { await api("prospects", "POST", { ...f, site: site?.domaine || "", source: f.email !== undefined ? "Liste officielle des artisans RGE" : "Registre des entreprises" }); faits++; li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); }
       catch (e) { rates.push(e.message); if (!e.doublon && !e.erreur) break; if (e.doublon) li.replaceWith(ligne({ ...li.fiche, etat: "ajoute" })); else c.checked = false; }

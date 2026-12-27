@@ -1,4 +1,4 @@
-import { domaines, parleDe, portableDe } from "../public/sites.js";
+import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -70,7 +70,7 @@ test("registre : noms lisibles, fermés et refus écartés", () => {
   assert.equal(casse("VILLEFRANCHE-SUR-SAONE"), "Villefranche-sur-Saone");
   const e = { siret: "12345678901234", etat_administratif: "A", statut_diffusion_etablissement: "O", activite_principale: "43.22A", caractere_employeur: "O", libelle_commune: "LYON", code_postal: "69003", adresse: "19 RUE DE L'ABONDANCE 69003 LYON" };
   const r = { nom_complet: "DUPONT PLOMBERIE (DP)", etat_administratif: "A", statut_diffusion: "O", opposition_diffusion_commerciale: false, matching_etablissements: [{ ...e, siret: "1", etat_administratif: "F" }, e] };
-  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance", activite: "Plombier", services: ["fuite", "salle-de-bain", "debouchage"] });
+  assert.deepEqual(fiche(r), { siret: e.siret, entreprise: "Dupont Plomberie", ville: "Lyon", cp: "69003", adresse: "19 Rue de l'Abondance", nomComplet: "DUPONT PLOMBERIE (DP)", activite: "Plombier", services: ["fuite", "salle-de-bain", "debouchage"] });
   assert.equal(fiche({ ...r, matching_etablissements: [{ ...e, liste_enseignes: ["CHEZ MARIO"] }] }).entreprise, "Chez Mario");
   assert.equal(fiche({ ...r, nom_complet: "ECO HABITAT" }), null);
   assert.equal(fiche({ ...r, opposition_diffusion_commerciale: true }), null);
@@ -147,4 +147,26 @@ test("sites : adresses probables et preuve que la page est la sienne", () => {
   for (const h of ["Tél. <b>06.39.98.12.34</b>", "+33 6 39 98 12 34", "SIREN 123 456 789", "Plombier à Sainte Geneviève des Bois", "Chauffagiste 91700"]) assert.ok(parleDe(h, f), h);
   for (const h of ["Plombier à Metz", "Sainte-Geneviève-des-Bois, mairie", "Domaine à vendre", ""]) assert.ok(!parleDe(h, f), h);
   assert.ok(!parleDe("Domaine à vendre", { ...f, telephone: "" }));
+});
+test("liste officielle : son nom ou ses initiales, le plus proche d'abord", () => {
+  const liste = ["jjrplomberiechauffage", "jrplomberie", "santos-plomberie-chauffage91", "santos-plomberie75", "dossantosplomberie", "plomberie91", "longjumeau-plomberie", "mls-plomberie"];
+  const jjr = { entreprise: "Jeanne-Rose Jeremy", nomComplet: "JEREMY JEANNE-ROSE", ville: "Longjumeau", cp: "91160" };
+  assert.deepEqual(officiels(liste, jjr), [{ domaine: "jjrplomberiechauffage.fr", exact: false, note: 3 }]);
+  const santos = officiels(liste, { entreprise: "Santos Plomberie Chauffage", ville: "Villemoisson", cp: "91360" });
+  assert.deepEqual(santos.map((x) => [x.domaine, x.exact]), [["santos-plomberie-chauffage91.fr", true], ["santos-plomberie75.fr", true], ["dossantosplomberie.fr", false]]);
+  assert.deepEqual(officiels(liste, { entreprise: "Plomberie Service", ville: "Longjumeau", cp: "91160" }), []);
+  assert.equal(officiels(liste, { entreprise: "MLS Plomberie", ville: "Metz", cp: "57000" })[0].domaine, "mls-plomberie.fr");
+});
+test("numéro sur la page : écrit ou dans le lien d'appel, la ville ne suffit pas", () => {
+  const f = { telephone: "06 39 98 12 34", siret: "12345678900011" };
+  for (const h of ["06.39.98.12.34", '<a href="tel:+33639981234">Appeler</a>', "SIREN 123 456 789"]) assert.ok(numeroDe(h, f), h);
+  for (const h of ["Plombier à Longjumeau", '<img src="0639981234.jpg">', ""]) assert.ok(!numeroDe(h, f), h);
+  assert.ok(!numeroDe("Plombier", {}));
+});
+test("nom exact et métier sans son numéro : à confirmer, sauf un homonyme d'un autre département", () => {
+  const f = { entreprise: "CPC", cp: "77150" };
+  assert.ok(peutEtre("Climatisation, Seine-et-Marne (77)", "cpc-climatisation.fr", f));
+  assert.ok(!peutEtre("Plombier à Saint-Marcel (27)", "cpc-plomberie.fr", f));
+  assert.ok(peutEtre("Plomberie", "plombedy.fr", { entreprise: "Plombedy", cp: "78320" }));
+  assert.ok(!peutEtre("Domaine à vendre", "plombedy.fr", { entreprise: "Plombedy", cp: "78320" }));
 });

@@ -1,6 +1,6 @@
-/* Un plombier a-t-il déjà un site ? On essaie les adresses probables à partir de son nom et de son email,
-   puis on vérifie que la page parle bien de lui : même téléphone, même SIREN, ou même ville et même métier.
-   shortcut: un site au nom sans rapport avec l'entreprise n'est pas trouvé, passer à Google Places si une carte bancaire est acceptée. */
+/* Un plombier a-t-il déjà un site ? On cherche son nom et ses initiales dans la liste officielle des adresses en .fr (Afnic),
+   on essaie aussi les adresses probables, puis on vérifie que la page parle bien de lui : même téléphone, même SIREN, ou même ville et même métier.
+   shortcut: noms-fr.txt ne contient que les adresses avec un mot du métier, à refaire tous les deux ou trois mois (voir LISEZ-MOI.md). */
 import { emailPerso } from "./registre.js";
 
 const plat = (t) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
@@ -16,11 +16,55 @@ export function domaines({ entreprise, cp, email, declare }) {
   return [...new Set([declare, emailPerso(email) && apres, ...liste].filter(Boolean))];
 }
 
-export function parleDe(html, { telephone, siret, ville, cp }) {
-  const texte = plat(html).replace(/&nbsp;|&#160;/g, " "), serre = texte.replace(/<[^>]*>/g, " ").replace(/[\s.()-]/g, "");
-  const tel = (telephone || "").replace(/\D/g, "").slice(-9), mots = texte.replace(/[-\s]+/g, " ");
-  return (tel.length === 9 && serre.includes(tel)) || serre.includes(siret.slice(0, 9))
-    || ((mots.includes(plat(ville).replace(/[-\s]+/g, " ")) || (cp && mots.includes(cp))) && /plomb|chauffag|pompes? a chaleur|climatis/.test(mots));
+const METIER = /plomberies?|plombiers?|plomb|chauffagistes?|chauffages?|chauff?e?|sanitaires?|sanit|chaudieres?|climatisations?|climaticiens?|clim|thermi(?:que|cien|c)s?|therm|depannages?|depann|energies?|renovations?|renov|artisans?|entreprise|services?|sarl|sasu?|eurl|ets|idf|paris|france|essonne/g;
+const LIENS = new Set(["et", "de", "du", "des", "la", "le", "les", "l", "d", "fils", "pere", "frere", "freres", "mr", "monsieur"]);
+
+/* « jjr », « jrj »… : les initiales de deux à quatre mots, dans tous les ordres. */
+function initiales(mots) {
+  if (mots.length < 2 || mots.length > 4) return [];
+  const ordres = (r) => r.length < 2 ? [r] : r.flatMap((x, i) => ordres(r.filter((_, k) => k !== i)).map((o) => [x, ...o]));
+  return ordres(mots.map((m) => m[0])).map((o) => o.join(""));
+}
+const motsDe = (nom) => [...new Set(plat(nom).replace(METIER, " ").split(/[^a-z0-9]+/))].filter((m) => m && !FORMES.test(m) && !LIENS.has(m));
+
+/* Les adresses de la liste officielle qui peuvent être à lui, les plus proches de son nom d'abord : [{ domaine, exact }]. */
+export function officiels(liste, { entreprise, nomComplet, ville, cp }) {
+  const noms = [entreprise, ...(nomComplet || "").split(/[()]/)].map(motsDe).filter((m) => m.length);
+  const lieu = new Set(motsDe(ville)), dep = cp.slice(0, 2), exacts = new Set(), sigles = new Set(), longs = new Set();
+  for (const mots of noms) {
+    for (const x of [mots.join(""), [...mots].reverse().join("")]) if (x.length > 1) exacts.add(x);
+    for (const x of initiales(mots)) sigles.add(x);
+    if (mots.length === 2) for (const [a, b] of [mots, [...mots].reverse()]) exacts.add(a[0] + b).add(b + a[0]);
+    for (const m of mots) if (m.length > 3 && !lieu.has(m)) longs.add(m);
+  }
+  const trouves = [];
+  for (const nom of liste) {
+    const reste = nom.replace(METIER, "").replace(/(^|\D)\d{2}(?:\d{3})?(?=\D|$)/g, "$1").replace(/-/g, "");
+    const exact = exacts.has(reste);
+    let note = exact ? 4 : sigles.has(reste) ? 3 : 0;
+    if (!note) for (const m of longs) if (reste.includes(m)) note += reste.startsWith(m) ? 2 : 1;
+    if (note) trouves.push({ domaine: nom + ".fr", exact, note: note + nom.includes(dep) * 1.5 });
+  }
+  return trouves.sort((a, b) => b.note - a.note).slice(0, 15);
+}
+let liste;
+const lireListe = () => liste ||= fetch("/noms-fr.txt").then((r) => { if (!r.ok) throw new Error("liste"); return r.text(); }).then((t) => t.trim().split("\n")).catch((e) => { liste = undefined; throw e; });
+
+export const numeroDe = (html, { telephone, siret }) => {
+  const serre = html.replace(/&nbsp;|&#160;/g, " ").replace(/<[^>]*>/g, (b) => b.match(/tel:[+\d\s.%()-]+/)?.[0] || " ").replace(/%20|[\s.()-]/g, "");
+  const tel = (telephone || "").replace(/\D/g, "").slice(-9);
+  return (tel.length === 9 && serre.includes(tel)) || (siret || "").length > 8 && serre.includes(siret.slice(0, 9));
+};
+export function parleDe(html, f) {
+  const { ville, cp } = f, mots = plat(html).replace(/&nbsp;|&#160;/g, " ").replace(/[-\s]+/g, " ");
+  return numeroDe(html, f) || ((mots.includes(plat(ville).replace(/[-\s]+/g, " ")) || (cp && mots.includes(cp))) && /plomb|chauffag|pompes? a chaleur|climatis/.test(mots));
+}
+
+/* Son nom exact et son métier, sans son numéro ni sa ville : sans doute lui si l'adresse est son nom entier ou si la page cite son département. */
+export function peutEtre(html, domaine, { entreprise, cp }) {
+  const mots = plat(html).replace(/<[^>]*>/g, " "), nom = plat(entreprise).replace(/[^a-z0-9]+/g, ""), dep = cp.slice(0, 2);
+  return /plomb|chauffag|pompes? a chaleur|climatis/.test(mots)
+    && (domaine.replace(/\.[a-z]+$/, "").replace(/-/g, "") === nom || new RegExp(`\\b${dep}\\d{3}\\b|\\(${dep}\\)`).test(mots));
 }
 
 /* Le premier portable écrit sur la page : « 06 12 34 56 78 », ou "" si aucun. Les numéros d'exemple sont ignorés. */
@@ -33,6 +77,7 @@ export function portableDe(html) {
   return "";
 }
 
+const deuxFois = (f) => f().catch(f); // une lenteur passagère ne doit pas faire croire qu'il n'a pas de site
 async function existe(domaine) {
   const r = await fetch(`https://cloudflare-dns.com/dns-query?name=${domaine}&type=A`, { headers: { Accept: "application/dns-json" }, signal: AbortSignal.timeout(8000) });
   if (!r.ok) throw new Error("DNS");
@@ -41,28 +86,32 @@ async function existe(domaine) {
 // Le navigateur n'a pas le droit de lire un autre site : le serveur lui transmet la page.
 async function page(domaine) {
   const r = await fetch("/api/page", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ domaine }), signal: AbortSignal.timeout(12000) });
-  if (!r.ok) throw new Error("page");
-  return { bloquee: r.headers.get("X-Page") === "bloquee", html: (await r.text()).slice(0, 600000) };
+  if (!r.ok || r.headers.get("X-Page") === "lente") throw new Error("page");
+  return { bloquee: r.headers.get("X-Page") === "bloquee", html: await r.text() };
 }
 
 /* { domaine, sur, vieux, portable } si un site est trouvé (sur : la page parle bien de lui ; vieux : pas prévu pour un téléphone), null si aucun, undefined si la vérification a échoué. */
 export async function siteDe(f) {
-  let doute = f.declare || (emailPerso(f.email) ? plat(f.email.split("@")[1]) : ""), panne = false;
-  const trouves = await Promise.all(domaines(f).map(async (domaine) => {
+  const declare = f.declare || (emailPerso(f.email) ? plat(f.email.split("@")[1]) : ""), doutes = new Set();
+  let panne = false;
+  // Une adresse qui ne fait que ressembler à son nom doit porter son numéro : la ville ne suffit pas.
+  const pistes = new Map(domaines(f).map((d) => [d, true]));
+  try { for (const { domaine, exact } of officiels(await lireListe(), f)) if (!pistes.has(domaine)) pistes.set(domaine, exact); } catch { panne = true; }
+  const trouves = await Promise.all([...pistes].map(async ([domaine, exact]) => {
     try {
-      if (!(await existe(domaine))) return;
-      const p = await page(domaine);
-      if (p.bloquee && domaine.endsWith(".fr")) doute ||= domaine;
-      return parleDe(p.html, f) && { domaine, sur: true, vieux: !/<meta[^>]+viewport/i.test(p.html), portable: portableDe(p.html) };
-    } catch { panne = true; }
+      if (!(await deuxFois(() => existe(domaine)))) return;
+      const lit = () => page(domaine), p = await (exact ? deuxFois(lit) : lit());
+      if (exact && (p.bloquee ? domaine.endsWith(".fr") : peutEtre(p.html, domaine, f))) doutes.add(domaine);
+      return (exact ? parleDe : numeroDe)(p.html, f) && { domaine, sur: true, vieux: !/<meta[^>]+viewport/i.test(p.html), portable: portableDe(p.html) };
+    } catch { panne ||= exact; }
   }));
-  const site = trouves.find(Boolean);
+  const site = trouves.find(Boolean), doute = declare || [...pistes.keys()].find((d) => doutes.has(d));
   return site ? site : doute ? { domaine: doute, sur: false } : panne ? undefined : null;
 }
 
-/* Vérifie une liste, cinq entreprises à la fois. */
+/* Vérifie une liste, huit entreprises à la fois. */
 export async function sitesDe(fiches, avance) {
   const r = Array(fiches.length); let i = 0, faits = 0;
-  await Promise.all(Array.from({ length: 5 }, async () => { while (i < fiches.length) { const k = i++; r[k] = await siteDe(fiches[k]); avance(++faits); } }));
+  await Promise.all(Array.from({ length: 8 }, async () => { while (i < fiches.length) { const k = i++; r[k] = await siteDe(fiches[k]); avance(++faits); } }));
   return r;
 }

@@ -86,7 +86,9 @@ Dans la recherche, « Site internet » choisit entre les plombiers sans site et 
 
 Seuls les plombiers joignables sur un portable sont proposés. L'outil prend le 06 ou 07 dans la liste officielle, sinon sur le site du plombier. S'il n'y a qu'un fixe, il est masqué et compté.
 
-Pour le trouver, l'outil essaie les adresses probables (nom de l'entreprise en .fr et .com) et vérifie que la page porte son téléphone, son SIREN, ou sa ville et son métier. Un site au nom très différent peut lui échapper : regardez Google Maps avant d'ajouter.
+Pour le trouver, l'outil cherche son nom et ses initiales dans la liste officielle des adresses en .fr (Afnic, données ouvertes, novembre 2026), essaie aussi les adresses probables en .fr et .com, puis ouvre la page pour vérifier qu'elle porte son téléphone, son SIREN, ou sa ville et son métier. Un site en .com au nom inattendu, ou en .fr sans mot du métier, peut encore lui échapper : regardez Google Maps avant d'ajouter.
+
+La liste est dans `public/noms-fr.txt`. À refaire tous les deux ou trois mois : `sh outils/noms-fr.sh 202702` (année et mois), puis remettre en ligne.
 Aucune liste ne garantit qu'une entreprise travaille encore : une fiche ajoutée reste « à vérifier », sans message, jusqu'à votre contrôle.
 
 ## Base de données

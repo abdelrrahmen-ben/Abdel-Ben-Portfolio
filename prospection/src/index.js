@@ -208,18 +208,21 @@ async function etats(base, { fiches }) {
   return reponse(200, fiches.map((f, i) => (non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(noms[i]) ? "ajoute" : "")));
 }
 
-/* Transmet la page d'accueil d'un site au navigateur, en texte brut, pour vérifier à qui elle appartient. */
+/* Transmet la page d'accueil d'un site au navigateur, en texte brut, pour vérifier à qui elle appartient.
+   Avec et sans « www » : l'une des deux adresses n'affiche parfois que « Site en construction ». */
 async function lirePage({ domaine }) {
   if (typeof domaine !== "string" || domaine.length > 100 || !/^([a-z0-9-]+\.)+[a-z]{2,}$/.test(domaine)) return erreur(400, "Adresse illisible.");
-  let bloquee = false;
-  const r = await Promise.any([`https://${domaine}/`, `https://www.${domaine}/`, `http://${domaine}/`].map(async (url) => {
-    const x = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; verification-site)", Accept: "text/html" }, signal: AbortSignal.timeout(6000) });
-    if (x.ok) return x;
+  let bloquee = false, lente = false;
+  const pages = await Promise.all([`https://${domaine}/`, `https://www.${domaine}/`, `http://${domaine}/`].map(async (url) => {
+    const x = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; verification-site)", Accept: "text/html" }, signal: AbortSignal.timeout(6000) })
+      .catch((e) => { lente ||= e.name === "TimeoutError"; throw e; });
+    if (x.ok) return (await x.text()).slice(0, 400000);
     bloquee ||= [401, 403, 429, 503].includes(x.status);
     await x.body?.cancel();
-    throw new Error(x.status);
-  })).catch(() => null);
-  return new Response(r?.body ?? "", { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Page": r ? "lue" : bloquee ? "bloquee" : "absente" } });
+    return "";
+  }).map((p) => p.catch(() => "")));
+  const html = [...new Set(pages)].join("\n").trim();
+  return new Response(html, { headers: { "Content-Type": "text/plain; charset=utf-8", "X-Page": html ? "lue" : bloquee ? "bloquee" : lente ? "lente" : "absente" } });
 }
 
 /* Chiffres du jour pour le raccourci iPhone, sans mot de passe mais avec un code à part. Jamais de nom ni de numéro.

@@ -41,7 +41,7 @@ export function fiche(r) {
   if (!plombier(`${nom} ${r.nom_complet}`, e.activite_principale)) return null;
   return {
     siret: e.siret, entreprise: casse(nom, true).slice(0, 120), ville: casse(e.libelle_commune).slice(0, 80), cp: e.code_postal || "",
-    adresse: casse((e.adresse || "").replace(/ \d{5} .*$/, "")).slice(0, 160), ...metier(`${nom} ${r.nom_complet}`),
+    adresse: casse((e.adresse || "").replace(/ \d{5} .*$/, "")).slice(0, 160), nomComplet: r.nom_complet, ...metier(`${nom} ${r.nom_complet}`),
   };
 }
 
@@ -146,7 +146,7 @@ export async function certifies(centre, rayon, avecSite) {
     }
   const ordre = (f) => (!!(f.siteProbable || f.declare) !== !!avecSite) * 2 + !f.portable;
   const retenues = [...parSiren].filter(([s, f]) => f && (avecSite || !f.declare) && permis.has(s) && plombier(`${f.entreprise} ${permis.get(s).nom_complet}`, permis.get(s).activite_principale, domaines.get(s)))
-    .map(([s, f]) => ({ ...f, ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
+    .map(([s, f]) => ({ ...f, nomComplet: permis.get(s).nom_complet, ...metier(`${f.entreprise} ${permis.get(s).nom_complet}`, domaines.get(s)) }));
   return (await saines(retenues)).sort((a, b) => ordre(a) - ordre(b));
 }
 
