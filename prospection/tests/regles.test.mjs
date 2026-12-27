@@ -149,7 +149,7 @@ test("sites : adresses probables et preuve que la page est la sienne", () => {
   assert.ok(!parleDe("Domaine à vendre", { ...f, telephone: "" }));
 });
 test("liste officielle : son nom ou ses initiales, le plus proche d'abord", () => {
-  const liste = ["jjrplomberiechauffage", "jrplomberie", "santos-plomberie-chauffage91", "santos-plomberie75", "dossantosplomberie", "plomberie91", "longjumeau-plomberie", "mls-plomberie"];
+  const liste = ["jjrplomberiechauffage", "jrplomberie", "santos-plomberie-chauffage91", "santos-plomberie75", "santos-plomberie33", "dossantosplomberie", "plomberie91", "longjumeau-plomberie", "mls-plomberie"];
   const jjr = { entreprise: "Jeanne-Rose Jeremy", nomComplet: "JEREMY JEANNE-ROSE", ville: "Longjumeau", cp: "91160" };
   assert.deepEqual(officiels(liste, jjr), [{ domaine: "jjrplomberiechauffage.fr", exact: false, note: 3 }]);
   const santos = officiels(liste, { entreprise: "Santos Plomberie Chauffage", ville: "Villemoisson", cp: "91360" });

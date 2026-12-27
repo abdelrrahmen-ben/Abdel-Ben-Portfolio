@@ -27,6 +27,8 @@ function initiales(mots) {
 }
 const motsDe = (nom) => [...new Set(plat(nom).replace(METIER, " ").split(/[^a-z0-9]+/))].filter((m) => m && !FORMES.test(m) && !LIENS.has(m));
 
+const IDF = ["75", "77", "78", "91", "92", "93", "94", "95"];
+
 /* Les adresses de la liste officielle qui peuvent être à lui, les plus proches de son nom d'abord : [{ domaine, exact }]. */
 export function officiels(liste, { entreprise, nomComplet, ville, cp }) {
   const noms = [entreprise, ...(nomComplet || "").split(/[()]/)].map(motsDe).filter((m) => m.length);
@@ -37,15 +39,17 @@ export function officiels(liste, { entreprise, nomComplet, ville, cp }) {
     if (mots.length === 2) for (const [a, b] of [mots, [...mots].reverse()]) exacts.add(a[0] + b).add(b + a[0]);
     for (const m of mots) if (m.length > 3 && !lieu.has(m)) longs.add(m);
   }
-  const trouves = [];
+  const trouves = [], pres = IDF.includes(dep) ? IDF : [dep];
   for (const nom of liste) {
+    const chiffres = nom.match(/(?:^|\D)(\d{2})(?:\d{3})?$/)?.[1];
+    if (chiffres && !pres.includes(chiffres)) continue; // « …33 » est en Gironde
     const reste = nom.replace(METIER, "").replace(/(^|\D)\d{2}(?:\d{3})?(?=\D|$)/g, "$1").replace(/-/g, "");
     const exact = exacts.has(reste);
     let note = exact ? 4 : sigles.has(reste) ? 3 : 0;
     if (!note) for (const m of longs) if (reste.includes(m)) note += reste.startsWith(m) ? 2 : 1;
     if (note) trouves.push({ domaine: nom + ".fr", exact, note: note + nom.includes(dep) * 1.5 });
   }
-  return trouves.sort((a, b) => b.note - a.note).slice(0, 15);
+  return trouves.sort((a, b) => b.note - a.note).slice(0, 10);
 }
 let liste;
 const lireListe = () => liste ||= fetch("/noms-fr.txt").then((r) => { if (!r.ok) throw new Error("liste"); return r.text(); }).then((t) => t.trim().split("\n")).catch((e) => { liste = undefined; throw e; });

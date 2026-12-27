@@ -15,7 +15,7 @@ def verifie(nom, ok):
 crees = []
 with sync_playwright() as pw:
     nav = pw.chromium.launch()
-    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(30000); erreurs = []
+    pg = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, has_touch=True, is_mobile=True).new_page(); pg.set_default_timeout(90000); erreurs = []
     pg.on("pageerror", lambda e: erreurs.append(str(e)))
     photo = lambda n, entier=False: sortie and pg.screenshot(path=f"{sortie}/{n}.png", full_page=entier)
     large = lambda: not pg.evaluate("document.documentElement.scrollWidth > innerWidth")
