@@ -59,7 +59,8 @@ const lignePrete = (p) => el("li", {}, el("a", { href: "#/p/" + p.id },
 
 async function accueil() {
   const n = ++rendu;
-  const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
+  const claude = el("section", { className: "carte-jour", hidden: true });
+  const [prospects, c] = await Promise.all([api("prospects"), api("contexte"), suivreClaude(claude)]);
   if (n !== rendu) return;
   ctx = c;
   const faire = trier(prospects), pret = prets(prospects), limite = Number(ctx.reglages.limite_jour), reste = Math.max(0, limite - ctx.envoyes);
@@ -78,6 +79,7 @@ async function accueil() {
       !reste ? el("p", {}, "Objectif du jour atteint. La suite demain.")
         : pret.length ? el("a", { className: "bouton plein large", href: "#/p/" + pret[0].id }, "Écrire au prochain client")
           : el("a", { className: "bouton plein large", href: "#/chercher" }, "Rechercher des clients")),
+    claude,
     groupe("Ont vu leur démo", faire.vus, ligne((p) => "Vu le " + quand(p.derniere_visite)), "C'est le bon moment pour les appeler."),
     groupe("À relancer", faire.relances, ligne((p) => (p.relance_le < ctx.jour ? "Prévu " + enLettres(p.relance_le) : "Aujourd'hui"))),
     groupe("Clients prêts", pret, lignePrete),
@@ -213,6 +215,44 @@ const DUREE = 60 * 86400e3; // au bout de deux mois, un plombier écarté peut a
 // La recherche continue si vous changez de page dans l'outil : son affichage est gardé ici.
 const chasse = { encours: false, stop: false, zone: el("div", { className: "chasse" }), ecartes: el("ul", { className: "historique" }) };
 
+/* Claude : vérifie les finalistes, et demande l'accord avant de chercher à la place de l'outil. */
+let suite; // prochaine lecture de l'avancement
+const demander = (corps) => api("claude", "POST", corps);
+async function suivreClaude(zone, vu) {
+  const c = await api("claude").catch(() => null);
+  clearTimeout(suite);
+  if (!c?.actif) return;
+  const relire = () => suivreClaude(zone, oui), oui = c.reponses.filter((r) => r.verdict === "oui").length;
+  if (c.encours) suite = setTimeout(() => { if (zone.isConnected) relire(); }, 15000);
+  if (vu !== undefined && oui > vu && vueActive() === "chercher") montrerPrets().catch(() => {});
+  const demande = !c.encours && memoire("demande"), fini = c.reponses.length > 0;
+  const oublier = () => { memoire("demande", null); relire(); };
+  const bouton = (texte, corps, plein = true) => el("button", { type: "button", className: `bouton large${plein ? " plein" : ""}`, onclick: action(async () => { await demander(corps); memoire("demande", null); await relire(); }) }, texte);
+  zone.replaceChildren(...[
+    c.encours ? el("h2", { role: "status" }, c.chercher ? "Claude cherche des plombiers" : `Claude vérifie ${pluriel(c.restants, "plombier")}`)
+      : demande ? el("h2", {}, "Claude peut-il chercher à la place ?")
+        : c.restants ? el("h2", {}, `${pluriel(c.restants, "plombier")} à faire vérifier`) : fini && el("h2", {}, "Claude a fini"),
+    c.encours && el("p", { className: "doux" }, "Vous pouvez fermer cette page. Les clients acceptés arrivent dans « Clients prêts »."),
+    !c.encours && c.arrete && el("p", { className: "doux" }, "Claude s'est arrêté avant la fin."),
+    demande && el("p", {}, demande.raison),
+    demande && el("p", { className: "doux" }, "Cela utilise plus de votre abonnement Claude qu'une simple vérification."),
+    demande ? el("div", { className: "choix" }, bouton("Oui, passer par Claude", { chercher: demande.chercher, ville: demande.ville }), el("button", { type: "button", className: "bouton large", onclick: oublier }, "Non"))
+      : !c.encours && c.restants > 0 && bouton("Faire vérifier par Claude", {}),
+    fini && el("details", {}, el("summary", {}, `${oui} accepté${oui > 1 ? "s" : ""}, ${c.reponses.length - oui} refusé${c.reponses.length - oui > 1 ? "s" : ""}, et pourquoi`),
+      el("ul", { className: "historique" }, c.reponses.map((r) => el("li", {}, el("b", {}, `${r.verdict === "oui" ? "Oui" : "Non"} : ${r.entreprise}`), el("span", { className: "doux" }, r.raison))))),
+    c.lien && (c.encours || c.arrete) && el("a", { href: c.lien, target: "_blank", rel: "noopener noreferrer" }, "Voir ce que fait Claude"),
+  ].filter(Boolean));
+  zone.hidden = !zone.childElementCount;
+}
+// Fin d'une recherche : confie les finalistes à Claude, ou prépare la demande si l'outil n'y arrive pas. Renvoie la phrase à afficher.
+async function confier({ finalistes, bloques = [], epuise, lieu }, ville, panne) {
+  const manque = panne ? bloques.length + finalistes.length < VOULUS : !!epuise && finalistes.length < VOULUS;
+  if (panne || manque) memoire("demande", { ville, chercher: manque, raison: panne ? `La recherche est bloquée : ${panne}` : `Il ne reste plus assez de nouveaux plombiers dans la liste officielle autour de ${lieu}.` });
+  const fiches = [...finalistes, ...bloques];
+  if (fiches.length) await demander({ fiches, ville, attendre: !!panne });
+  return panne ? "La recherche a du mal. Claude vous demande votre accord." : fiches.length ? "Claude les vérifie maintenant. Vous pouvez fermer la page." : "";
+}
+
 async function lancer(ville) {
   const ecartes = Object.fromEntries(Object.entries(memoire("ecartes") || {}).filter(([, le]) => Date.now() - le < DUREE));
   memoire("ville", ville);
@@ -226,10 +266,11 @@ async function lancer(ville) {
   detail.textContent = "Gardez cette page ouverte et l'écran allumé.";
   const veille = await navigator.wakeLock?.request("screen").catch(() => null);
   let fin, trouves = 0;
+  const claude = !!ctx.claude;
   try {
     const r = await selectionner({
-      ville, voulus: VOULUS, api, connus: Object.keys(ecartes), arret: () => chasse.stop, jour: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(new Date()),
-      avance: (a) => { etat.textContent = `${pluriel(a.trouves, "client")} ${a.trouves > 1 ? "prêts" : "prêt"} sur ${VOULUS}`; barre.value = a.trouves; detail.textContent = a.nom ? `Je vérifie ${a.nom}. ${pluriel(a.verifies, "plombier")} ${a.verifies > 1 ? "contrôlés" : "contrôlé"}, à ${a.rayon} km au plus.` : `Je lis les listes officielles, à ${a.rayon} km autour de ${a.lieu}…`; },
+      ville, voulus: VOULUS, api, claude, connus: Object.keys(ecartes), arret: () => chasse.stop, jour: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(new Date()),
+      avance: (a) => { etat.textContent = `${pluriel(a.trouves, "client")} ${claude ? "à vérifier" : a.trouves > 1 ? "prêts" : "prêt"} sur ${VOULUS}`; barre.value = a.trouves; detail.textContent = a.nom ? `Je vérifie ${a.nom}. ${pluriel(a.verifies, "plombier")} ${a.verifies > 1 ? "contrôlés" : "contrôlé"}, à ${a.rayon} km au plus.` : `Je lis les listes officielles, à ${a.rayon} km autour de ${a.lieu}…`; },
       ajoute: () => { barre.value = ++trouves; if (vueActive() === "chercher") montrerPrets().catch(() => {}); },
       ecarte: (f, raison, passager) => {
         if (!passager) ecartes[f.siret] = Date.now();
@@ -240,11 +281,15 @@ async function lancer(ville) {
       },
     });
     fin = r.epuise ? `Il n'y a plus de nouveau plombier à 60 km autour de ${r.lieu}. Essayez une autre ville.` : chasse.stop ? "Recherche arrêtée." : "Relisez chaque message avant de l'envoyer.";
-  } catch (e) { fin = e.message; }
+    if (claude) { trouves = r.trouves; fin = (await confier(r, ville)) || fin; }
+  } catch (e) {
+    fin = e.message;
+    if (claude && e.finalistes) try { trouves = e.finalistes.length; fin = await confier(e, ville, e.message); } catch (x) { fin = x.message; }
+  }
   veille?.release().catch(() => {});
   chasse.encours = false;
   barre.value = trouves;
-  etat.textContent = trouves ? `${pluriel(trouves, "nouveau client")} ${trouves > 1 ? "prêts" : "prêt"}`.replace(/nouveau clients/, "nouveaux clients") : "Aucun nouveau client";
+  etat.textContent = claude && trouves ? `${pluriel(trouves, "plombier")} à vérifier` : trouves ? `${pluriel(trouves, "nouveau client")} ${trouves > 1 ? "prêts" : "prêt"}`.replace(/nouveau clients/, "nouveaux clients") : "Aucun nouveau client";
   detail.textContent = fin;
   arreter.remove();
   if (vueActive() === "chercher") chercher();
@@ -262,14 +307,15 @@ async function montrerPrets() {
 async function chercher() {
   const n = ++rendu, zone = el("section", { className: "groupe" });
   zonePrets = zone;
-  await montrerPrets();
+  const claude = el("section", { className: "carte-jour", hidden: true });
+  await Promise.all([montrerPrets(), suivreClaude(claude)]);
   if (n !== rendu) return;
   const ville = el("input", { name: "ville", value: memoire("ville") || "Sainte-Geneviève-des-Bois", required: true, autocomplete: "off", enterKeyHint: "search" });
   const form = el("form", { className: "lancer", noValidate: true, onsubmit: (e) => { e.preventDefault(); if (chasse.encours) return; form.hidden = true; lancer(ville.value.trim()); } },
     el("label", {}, "Autour de", ville), el("button", { className: "bouton plein large", type: "submit" }, `Rechercher ${VOULUS} clients`),
-    el("p", { className: "doux" }, "L'outil vérifie que chacun est ouvert, sans faillite connue, joignable sur un portable, et sans site ou avec un site dépassé."));
+    el("p", { className: "doux" }, "L'outil vérifie que chacun est ouvert, sans faillite connue, joignable sur un portable, et sans site ou avec un site dépassé.", ctx.claude && " Claude regarde ensuite chacun d'eux et dit oui ou non."));
   form.hidden = chasse.encours;
-  page.replaceChildren(el("h1", {}, "Rechercher"), el("div", { className: "carte-jour" }, form, chasse.zone), zone);
+  page.replaceChildren(el("h1", {}, "Rechercher"), el("div", { className: "carte-jour" }, form, chasse.zone), claude, zone);
 }
 
 /* ---------- Fiche ---------- */

@@ -1,0 +1,73 @@
+"""Vérification par Claude, en local. Claude est joué par ce script : aucun abonnement n'est utilisé.
+   Lancer l'outil avec : npx wrangler@4 dev --port 8787 --var CLAUDE_URL:http://localhost:8799 --var CLAUDE_JETON:essai
+   python3 tests/claude.py [dossier des captures]"""
+import json, re, subprocess, sys, threading, urllib.request, urllib.error
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from playwright.sync_api import sync_playwright
+CRM = "http://localhost:8787"; sortie = sys.argv[1] if len(sys.argv) > 1 else None
+recus, statut = [], [200]
+class Claude(BaseHTTPRequestHandler):
+    def do_POST(self):
+        recus.append((self.headers["Authorization"], json.loads(self.rfile.read(int(self.headers["Content-Length"])))["text"]))
+        self.send_response(statut[0]); self.end_headers(); self.wfile.write(b'{"claude_code_session_url":"https://claude.ai/code/essai"}')
+    def log_message(self, *a): pass
+threading.Thread(target=HTTPServer(("127.0.0.1", 8799), Claude).serve_forever, daemon=True).start()
+def appel(chemin, methode="GET", corps=None, **entetes):
+    r = urllib.request.Request(f"{CRM}/{chemin}", method=methode, data=json.dumps(corps).encode() if corps is not None else None, headers={"Origin": CRM, **entetes})
+    try: x = urllib.request.urlopen(r); return x.status, json.loads(x.read())
+    except urllib.error.HTTPError as e:
+        t = e.read()
+        try: return e.code, json.loads(t)
+        except ValueError: return e.code, {}
+def sql(ordre): subprocess.run(["npx", "-y", "wrangler@4", "d1", "execute", "prospection", "--local", "--command", ordre], check=True, capture_output=True, stdin=subprocess.DEVNULL)
+echecs = 0
+def verifie(nom, ok):
+    global echecs
+    print("ok " if ok else "ÉCHEC", nom); echecs += not ok
+SIRETS = [f"9990000000{i:04d}" for i in range(20)]
+def f(i, **k): return {"siret": SIRETS[i], "entreprise": f"Essai Claude {i}", "ville": "Lyon", "telephone": f"06000001{i:02d}", "source": "Liste officielle des artisans RGE", "site": "", "site_sur": False, "site_verifie": True, "notes": "x", **k}
+def cle(): return re.search(r"Clé : (\S+)", recus[-1][1])[1]
+def robot(chemin, corps=None, c=None): return appel("robot/" + chemin, "GET" if corps is None else "POST", corps, Cle=c or cle())
+def nettoie():
+    for p in appel("api/prospects")[1]:
+        if p["entreprise"].startswith("Essai Claude"): appel("api/prospects/" + p["id"], "DELETE")
+    sql("DELETE FROM candidats WHERE siret LIKE '9990000000%'; DELETE FROM lots WHERE ville = 'Essai'")
+trouve = lambda i: next((p for p in appel("api/prospects")[1] if p["siret"] == SIRETS[i]), None)
+nettoie()
+try:
+    verifie("finaliste sans portable refusé", appel("api/claude", "POST", {"fiches": [f(0, telephone="0478000000")]})[0] == 400)
+    statut[0] = 429; s, d = appel("api/claude", "POST", {"fiches": [f(0), f(1, site="exemple.fr"), f(2)], "ville": "Essai"})
+    verifie("abonnement à sa limite : expliqué, plombiers gardés", s == 502 and "limite" in d["erreur"] and appel("api/claude")[1]["restants"] == 3)
+    statut[0] = 200; s, d = appel("api/claude", "POST", {"ville": "Essai"})
+    verifie("Claude lancé avec le jeton, sans donnée personnelle", s == 200 and d["encours"] and recus[-1][0] == "Bearer essai" and "Essai Claude" not in recus[-1][1])
+    verifie("un seul lancement à la fois", appel("api/claude", "POST", {"ville": "Essai"})[0] == 409)
+    verifie("sans la bonne clé : rien", robot("liste", c="A" * 22)[0] == 401 and robot("liste", c="x")[0] == 401)
+    verifie("la clé n'ouvre pas le reste", appel("robot/prospects", "POST", {}, Cle=cle())[0] == 404 and robot("ajout", {"siret": SIRETS[5]})[0] == 404)
+    l = robot("liste")[1]; verifie("liste reçue", len(l["plombiers"]) == 3 and l["chercher"] is None)
+    verifie("réponse sans raison refusée", robot("verdict", {"siret": SIRETS[0], "verdict": "oui"})[0] == 400)
+    robot("verdict", {"siret": SIRETS[0], "verdict": "oui", "site": "", "raison": "Aucun site trouvé."}); robot("verdict", {"siret": SIRETS[1], "verdict": "non", "raison": "Site moderne et clair."})
+    p = trouve(0); verifie("oui : client prêt, avec la raison", p and p["statut"] == "demo_generee" and "Aucun site trouvé." in p["notes"]); verifie("non : pas dans l'outil", not trouve(1))
+    verifie("déjà répondu : pas deux fois", robot("verdict", {"siret": SIRETS[1], "verdict": "oui", "raison": "x"})[0] == 404)
+    verifie("refusé : pas reproposé", appel("api/etats", "POST", {"fiches": [{"siret": SIRETS[1], "entreprise": "z", "ville": "z"}]})[1] == ["ajoute"])
+    vieille = cle(); robot("verdict", {"siret": SIRETS[2], "verdict": "oui", "site": "exemple.fr", "raison": "Site daté."})
+    verifie("tout est répondu : clé fermée", trouve(2)["site"] and not appel("api/claude")[1]["encours"] and robot("liste", c=vieille)[0] == 401)
+    appel("api/claude", "POST", {"ville": "Essai", "chercher": True}); verifie("recherche confiée : ville transmise", robot("liste")[1]["chercher"]["ville"] == "Essai")
+    a = {"siret": SIRETS[6], "entreprise": "Essai Claude 6", "ville": "Lyon", "telephone": "0600000106", "site": "", "raison": "Aucun site."}
+    verifie("ajout sans portable refusé", robot("ajout", {**a, "telephone": "0478000000"})[0] == 400); verifie("ajout par Claude", robot("ajout", a)[0] == 200 and trouve(6)["statut"] == "demo_generee"); robot("fin", {})
+    with sync_playwright() as pw:
+        nav = pw.chromium.launch(); g = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True).new_page(); g.set_default_timeout(25000)
+        err = []; g.on("pageerror", lambda e: err.append(str(e))); photo = lambda n: sortie and g.screenshot(path=f"{sortie}/{n}.png")
+        large = lambda: not g.evaluate("document.documentElement.scrollWidth > innerWidth")
+        g.goto(CRM + "/#/chercher"); g.wait_for_selector("text=Claude a fini"); verifie("bilan affiché", large())
+        # Moteur en panne : la demande arrive, sur les deux pages.
+        g.route("**/api/web", lambda r: r.fulfill(status=429, json={"erreur": "Le moteur refuse."}))
+        g.route("**/api/claude", lambda r: r.continue_(post_data=json.dumps({**r.request.post_data_json, "ville": "Essai", "fiches": [f(8)] if r.request.post_data_json.get("fiches") else []})) if r.request.method == "POST" else r.continue_())
+        avant = len(recus); g.click(".lancer button"); g.wait_for_selector("text=Claude peut-il chercher à la place ?"); photo("c1-demande")
+        verifie("en panne : Claude n'est pas lancé sans accord", len(recus) == avant and large())
+        g.click("nav a[href='#/']"); g.wait_for_selector("text=Claude peut-il chercher à la place ?"); verifie("la demande est aussi sur l'accueil", True)
+        g.click("text=Oui, passer par Claude"); g.wait_for_selector("text=Vous pouvez fermer cette page"); photo("c2-encours"); verifie("accord donné : Claude lancé une fois", len(recus) == avant + 1 and large())
+        robot("verdict", {"siret": SIRETS[8], "verdict": "non", "raison": "Son site est correct et moderne."}); robot("fin", {})
+        g.goto(CRM + "/#/chercher"); g.reload(); g.wait_for_selector("text=Claude a fini"); g.click("text=et pourquoi"); photo("c3-bilan"); verifie("raison affichée", g.locator("text=Son site est correct et moderne.").is_visible())
+        verifie("aucune erreur", not err); err and print(err); nav.close()
+finally: nettoie()
+print("Échecs :", echecs); sys.exit(bool(echecs))

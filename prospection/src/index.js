@@ -4,6 +4,7 @@
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
+import { claudeActif, lancer, robot, suivi } from "./claude.js";
 import { EN_ATTENTE, aFaire, etape } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
@@ -45,6 +46,7 @@ async function empreintes({ telephone, email, google_place_id, siret }) {
   return Promise.all(valeurs.map(async (v) =>
     [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v)))].map((o) => o.toString(16).padStart(2, "0")).join("")));
 }
+const empreinte = async (v) => (await empreintes({ siret: v }))[0];
 async function oppose(base, fiche) {
   const e = await empreintes(fiche);
   if (!e.length) return false;
@@ -200,11 +202,12 @@ async function etats(base, { fiches }) {
   if (!Array.isArray(fiches) || !fiches.length || fiches.length > 25 || fiches.some((f) => !/^\d{14}$/.test(f?.siret) || typeof f.entreprise !== "string" || typeof f.ville !== "string")) return erreur(400, "Demande illisible.");
   const noms = fiches.map((f) => `${norme(f.entreprise)}|${norme(f.ville)}`), liste = fiches.map(() => "?");
   const hachees = await Promise.all(fiches.map(async ({ siret }) => (await empreintes({ siret }))[0]));
-  const [connus, refus] = await base.batch([
+  const [connus, refus, vus] = await base.batch([
     base.prepare(`SELECT siret, nom_norme || '|' || ville_norme AS nom FROM prospects WHERE siret IN (${liste}) OR nom_norme || '|' || ville_norme IN (${liste})`).bind(...fiches.map((f) => f.siret), ...noms),
     base.prepare(`SELECT empreinte FROM oppositions WHERE empreinte IN (${liste})`).bind(...hachees),
+    base.prepare(`SELECT siret FROM candidats WHERE siret IN (${liste})`).bind(...fiches.map((f) => f.siret)), // déjà chez Claude, ou déjà refusé par lui
   ]);
-  const deja = new Set(connus.results.flatMap((c) => [c.siret, c.nom])), non = new Set(refus.results.map((x) => x.empreinte));
+  const deja = new Set([...connus.results.flatMap((c) => [c.siret, c.nom]), ...vus.results.map((c) => c.siret)]), non = new Set(refus.results.map((x) => x.empreinte));
   return reponse(200, fiches.map((f, i) => (non.has(hachees[i]) ? "refus" : deja.has(f.siret) || deja.has(noms[i]) ? "ajoute" : "")));
 }
 
@@ -270,11 +273,13 @@ async function api(requete, env, chemin) {
       if (!d || typeof d !== "object" || Array.isArray(d)) return erreur(400, "Demande illisible.");
     }
   }
-  if (chemin === "contexte" && m === "GET") return reponse(200, await contexte(base));
+  if (chemin === "contexte" && m === "GET") return reponse(200, { ...(await contexte(base)), claude: claudeActif(env) });
   if (chemin === "contexte" && m === "PUT") return enregistrerReglages(base, d);
   if (chemin === "etats" && m === "POST") return etats(base, d);
   if (chemin === "code" && m === "POST") return creerCode(base);
   if (chemin === "page" && m === "POST") return lirePage(d);
+  if (chemin === "claude" && m === "GET") return reponse(200, await suivi(base, env));
+  if (chemin === "claude" && m === "POST") return lancer(base, env, d, { code, empreinte, origine: new URL(requete.url).origin });
   if (chemin === "web" && m === "POST") return chercherWeb(env, d);
   if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
   if (chemin === "export" && m === "GET") return exporter(base);
@@ -306,6 +311,7 @@ export default {
     let r;
     if (PUBLICS.test(pathname)) r = await env.ASSETS.fetch(requete);
     else if (pathname === "/chiffres") r = await chiffres(requete, env.BASE);
+    else if (pathname.startsWith("/robot/")) r = await robot(requete, env.BASE, pathname.slice(7), { empreinte, creer: (d) => creer(env.BASE, d) });
     else if (!(await autorise(requete, env))) r = await connexion(requete, env);
     else if (pathname.startsWith("/api/")) {
       try { r = await api(requete, env, pathname.slice(5)); }
@@ -320,6 +326,8 @@ export default {
     const limite = new Date();
     limite.setMonth(limite.getMonth() - Number((await reglages(env.BASE)).duree_mois));
     const { meta } = await env.BASE.prepare("DELETE FROM prospects WHERE modifie_le < ? AND statut <> 'gagne'").bind(limite.toISOString()).run();
+    const vieux = new Date(Date.now() - 60 * 86400e3).toISOString(); // un plombier refusé peut être revu au bout de deux mois
+    await env.BASE.batch([env.BASE.prepare("DELETE FROM candidats WHERE le < ?").bind(vieux), env.BASE.prepare("DELETE FROM lots WHERE cree_le < ?").bind(vieux)]);
     console.log(`Prospects supprimés car trop anciens : ${meta.changes}`);
   },
 };

@@ -9,6 +9,7 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 | `src/index.js` | Programme : API, limite du jour, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
 | `public/selection.js` | Recherche automatique : trouve, vérifie, ajoute |
+| `src/claude.js` | Échanges avec Claude, qui vérifie les finalistes |
 | `public/registre.js` | Lecture des listes officielles |
 | `public/sites.js` | Cherche si un plombier a déjà un site |
 | `src/acces.js` | Vérifie que c'est bien vous (mot de passe) |
@@ -87,6 +88,15 @@ Les plombiers écartés sont retenus deux mois dans le navigateur, pour ne pas l
 **Moteur de recherche web.** Sans clé, l'accès d'essai de Tavily s'arrête après une quinzaine de recherches. Avec un compte gratuit (tavily.com, sans carte, 1 000 recherches par mois) :
 
     npx -y wrangler@4 secret put CLE_RECHERCHE --config wrangler.jsonc
+
+**Vérification par Claude** (facultative, avec votre abonnement). L'outil trie, puis confie ses finalistes à une tâche Claude en ligne, qui regarde les sites et répond oui ou non. Seuls les oui deviennent des clients. Si le moteur web bloque ou s'il ne reste plus assez de plombiers, l'outil demande votre accord avant de confier la recherche à Claude. Sans jeton, l'outil marche comme avant, sans Claude.
+
+1. Sur claude.ai/code, environnement « Default » : accès internet « Full ».
+2. Sur claude.ai/code/routines, tâche « CRM : vérification des plombiers », Edit, Trigger, API, Generate token. Puis, dans ce dossier, coller le jeton :
+
+       npx -y wrangler@4 secret put CLAUDE_JETON --config wrangler.jsonc
+
+La consigne est dans `outils/consigne-claude.md` : la changer aussi dans la tâche. Test sans abonnement : `tests/claude.py`.
 
 La liste des .fr est dans `public/noms-fr.txt`. À refaire tous les deux ou trois mois : `sh outils/noms-fr.sh 202702` (année et mois), puis remettre en ligne.
 

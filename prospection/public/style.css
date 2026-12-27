@@ -110,6 +110,9 @@ progress { appearance: none; -webkit-appearance: none; display: block; width: 10
 progress::-webkit-progress-bar { background: #EDE5D8; }
 progress::-webkit-progress-value { background: var(--validation); border-radius: 99px; transition: inline-size .3s ease-out; }
 progress::-moz-progress-bar { background: var(--validation); }
+.carte-jour h2 { margin: 0; font: 500 24px/1.2 var(--titre); }
+.carte-jour[hidden] { display: none; }
+.choix { display: grid; gap: 10px; }
 .lancer, .chasse { display: grid; gap: 14px; }
 .chasse:empty { display: none; }
 .lancer:not([hidden]) + .chasse { padding-top: 16px; border-top: 1px solid var(--filet); }
