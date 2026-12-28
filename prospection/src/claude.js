@@ -4,6 +4,7 @@
 import { verifier } from "./regles.js";
 
 const DUREE = 45 * 60e3;  // au-delà, Claude est considéré comme arrêté
+const PAR_LOT = 10;       // plombiers vérifiés par lancement, les plus récents d'abord : ménage l'abonnement
 const AJOUTS = 15;        // plombiers qu'il peut trouver lui-même par lancement
 const maintenant = () => new Date().toISOString();
 export const claudeActif = (env) => !!(env.CLAUDE_URL && env.CLAUDE_JETON);
@@ -15,7 +16,8 @@ const enAttente = async (base) => (await base.prepare("SELECT COUNT(*) AS n FROM
 export async function suivi(base, env) {
   const lot = await dernierLot(base), restants = await enAttente(base);
   const { results } = lot ? await base.prepare("SELECT entreprise, verdict, raison FROM candidats WHERE lot = ? AND verdict <> '' ORDER BY le DESC").bind(lot.id).all() : { results: [] };
-  return { actif: claudeActif(env), encours: vivant(lot), chercher: !!lot?.chercher, arrete: !!lot && !lot.fini_le && !vivant(lot), lien: lot?.lien || "", restants, reponses: results };
+  const { n } = lot ? await base.prepare("SELECT COUNT(*) AS n FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).first() : { n: 0 };
+  return { actif: claudeActif(env), enlot: n, parLot: PAR_LOT, encours: vivant(lot), chercher: !!lot?.chercher, arrete: !!lot && !lot.fini_le && !vivant(lot), lien: lot?.lien || "", restants, reponses: results };
 }
 
 /* fiches : nouveaux finalistes. attendre : les garder sans lancer Claude. chercher : Claude trouve aussi des plombiers lui-même. */
@@ -35,7 +37,7 @@ export async function lancer(base, env, d, { code, empreinte, origine }) {
   const cle = code(), id = crypto.randomUUID();
   await base.batch([
     base.prepare("INSERT INTO lots (id, cle, chercher, ville, cree_le) VALUES (?, ?, ?, ?, ?)").bind(id, await empreinte(cle), d.chercher ? 1 : 0, ville, maintenant()),
-    base.prepare("UPDATE candidats SET lot = ? WHERE verdict = ''").bind(id),
+    base.prepare("UPDATE candidats SET lot = ? WHERE siret IN (SELECT siret FROM candidats WHERE verdict = '' ORDER BY le DESC, rowid LIMIT ?)").bind(id, PAR_LOT),
   ]);
   const r = await fetch(env.CLAUDE_URL, {
     method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({ text: `Adresse : ${origine}/robot\nClé : ${cle}` }),

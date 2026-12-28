@@ -229,11 +229,12 @@ async function suivreClaude(zone, vu) {
   const oublier = () => { memoire("demande", null); relire(); };
   const bouton = (texte, corps, plein = true) => el("button", { type: "button", className: `bouton large${plein ? " plein" : ""}`, onclick: action(async () => { await demander(corps); memoire("demande", null); await relire(); }) }, texte);
   zone.replaceChildren(...[
-    c.encours ? el("h2", { role: "status" }, c.chercher ? "Claude cherche des plombiers" : `Claude vérifie ${pluriel(c.restants, "plombier")}`)
+    c.encours ? el("h2", { role: "status" }, c.chercher ? "Claude cherche des plombiers" : `Claude vérifie ${pluriel(c.enlot, "plombier")}`)
       : demande ? el("h2", {}, "Claude peut-il chercher à la place ?")
         : c.restants ? el("h2", {}, `${pluriel(c.restants, "plombier")} à faire vérifier`) : fini && el("h2", {}, "Claude a fini"),
     c.encours && el("p", { className: "doux" }, "Vous pouvez fermer cette page. Les clients acceptés arrivent dans « Clients prêts »."),
     !c.encours && c.arrete && el("p", { className: "doux" }, "Claude s'est arrêté avant la fin."),
+    !c.encours && !demande && c.restants > c.parLot && el("p", { className: "doux" }, `Claude en vérifie ${c.parLot} à la fois, pour ménager votre abonnement.`),
     demande && el("p", {}, demande.raison),
     demande && el("p", { className: "doux" }, "Cela utilise plus de votre abonnement Claude qu'une simple vérification."),
     demande ? el("div", { className: "choix" }, bouton("Oui, passer par Claude", { chercher: demande.chercher, ville: demande.ville }), el("button", { type: "button", className: "bouton large", onclick: oublier }, "Non"))
