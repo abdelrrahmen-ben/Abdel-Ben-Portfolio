@@ -148,6 +148,7 @@ test("liste officielle : son nom ou ses initiales, le plus proche d'abord", () =
   const santos = officiels(liste, { entreprise: "Santos Plomberie Chauffage", ville: "Villemoisson", cp: "91360" });
   assert.deepEqual(santos.map((x) => [x.domaine, x.exact]), [["santos-plomberie-chauffage91.fr", true], ["santos-plomberie75.fr", true], ["dossantosplomberie.fr", false]]);
   assert.deepEqual(officiels(liste, { entreprise: "Plomberie Service", ville: "Longjumeau", cp: "91160" }), []);
+  assert.equal(officiels(["stb-cvc", "stbe-chaudronnerie"], { entreprise: "STB", ville: "Paris", cp: "75019" })[0].domaine, "stb-cvc.fr");
   assert.equal(officiels(liste, { entreprise: "MLS Plomberie", ville: "Metz", cp: "57000" })[0].domaine, "mls-plomberie.fr");
 });
 test("numéro sur la page : écrit ou dans le lien d'appel, la ville ne suffit pas", () => {

@@ -50,7 +50,7 @@ try:
     verifie("déjà répondu : pas deux fois", robot("verdict", {"siret": SIRETS[1], "verdict": "oui", "raison": "x"})[0] == 404)
     verifie("refusé : pas reproposé", appel("api/etats", "POST", {"fiches": [{"siret": SIRETS[1], "entreprise": "z", "ville": "z"}]})[1] == ["ajoute"])
     vieille = cle(); robot("verdict", {"siret": SIRETS[2], "verdict": "oui", "site": "exemple.fr", "raison": "Site daté."})
-    verifie("tout est répondu : clé fermée", trouve(2)["site"] and not appel("api/claude")[1]["encours"] and robot("liste", c=vieille)[0] == 401)
+    verifie("tout est répondu : clé fermée", trouve(2)["site"] and not appel("api/claude")[1]["encours"] and robot("liste", c=vieille)[0] == 401 and robot("fin", {}, vieille)[0] == 200)
     appel("api/claude", "POST", {"ville": "Essai", "chercher": True}); verifie("recherche confiée : ville transmise", robot("liste")[1]["chercher"]["ville"] == "Essai")
     robot("fin", {}); appel("api/claude", "POST", {"fiches": [f(i) for i in range(8, 20)], "ville": "Essai", "attendre": True}); appel("api/claude", "POST", {"ville": "Essai"})
     d = appel("api/claude")[1]; verifie("dix à la fois, le reste attend", len(robot("liste")[1]["plombiers"]) == 10 == d["enlot"] and d["restants"] == 12); robot("fin", {})

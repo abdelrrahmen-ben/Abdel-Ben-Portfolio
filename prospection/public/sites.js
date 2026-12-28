@@ -21,7 +21,7 @@ export function domaines({ entreprise, nomComplet, cp, email, declare }) {
   return [...new Set([declare, emailPerso(email) && apres, ...liste].filter(Boolean))];
 }
 
-const METIER = /plomberies?|plombiers?|plomb|chauffagistes?|chauffages?|chauff?e?|sanitaires?|sanit|chaudieres?|climatisations?|climaticiens?|clim|thermi(?:que|cien|c)s?|therm|depannages?|depann|energies?|renovations?|renov|artisans?|entreprise|services?|sarl|sasu?|eurl|ets|idf|paris|france|essonne/g;
+const METIER = /plomberies?|plombiers?|plomb|chauffagistes?|chauffages?|chauff?e?|sanitaires?|sanit|chaudieres?|climatisations?|climaticiens?|clim|cvc|thermi(?:que|cien|c)s?|therm|depannages?|depann|energies?|renovations?|renov|artisans?|entreprise|services?|sarl|sasu?|eurl|ets|idf|paris|france|essonne/g;
 const LIENS = new Set(["et", "de", "du", "des", "la", "le", "les", "l", "d", "fils", "pere", "frere", "freres", "mr", "monsieur"]);
 
 /* « jjr », « jrj »… : les initiales de deux à quatre mots, dans tous les ordres. */

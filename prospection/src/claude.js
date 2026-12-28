@@ -57,6 +57,7 @@ export async function lancer(base, env, d, { code, empreinte, origine }) {
 export async function robot(requete, base, chemin, { empreinte, creer }) {
   const cle = requete.headers.get("Cle") || "";
   const lot = /^[\w-]{22}$/.test(cle) && await base.prepare("SELECT * FROM lots WHERE cle = ?").bind(await empreinte(cle)).first();
+  if (chemin === "fin" && lot?.fini_le) return Response.json({ ok: true }); // déjà fermé par la dernière réponse
   if (!vivant(lot || null)) return erreur(401, "Clé refusée ou expirée. Arrête-toi.");
   if (chemin === "liste" && requete.method === "GET") {
     const { results } = await base.prepare("SELECT fiche FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).all();
