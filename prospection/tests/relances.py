@@ -28,7 +28,7 @@ with sync_playwright() as pw:
     fiche = lambda i: (pg.goto("about:blank"), pg.goto(f"{CRM}/#/p/{i}"), pg.wait_for_selector("h1"))
     groupe = lambda t: pg.locator(".groupe", has_text=t)
     try:
-        api("contexte", "PUT", {**garde, "limite_jour": 50})
+        api("contexte", "PUT", garde)
         relance, vu, neuf, repond, non = [creer(n, t) for n, t in (("Relance", "31"), ("Vu", "32"), ("Neuf", "33"), ("Repond", "34"), ("Non", "35"))]
         for i in (relance, vu, repond, non): envoyer(i)
         p = lire(relance); verifie("relance prévue après le premier message", p["relance_le"] > api("contexte")[1]["jour"] and p["variante"] == "A" and p["relances"] == 0)
@@ -67,7 +67,7 @@ with sync_playwright() as pw:
         c2 = api("code", "POST", {})[1]["code"]; verifie("nouveau code : l'ancien est coupé", chiffres(c1)[0] == 401 and chiffres(c2)[0] == 200)
         # Comparaison
         verifie("réglages faux refusés", api("contexte", "PUT", {**garde, "relance_jours": "", "modele_b": "sans lien"})[1].get("champs", {}).keys() == {"relance_jours", "modele_b"})
-        api("contexte", "PUT", {**garde, "limite_jour": 50, "modele_b": "Version courte pour {entreprise} : {lien}"})
+        api("contexte", "PUT", {**garde, "modele_b": "Version courte pour {entreprise} : {lien}"})
         b = next(i for i in (creer(f"Essai{k}", f"4{k}") for k in range(9)) if int(i[0], 16) % 2)
         fiche(b); pg.wait_for_selector("#message"); verifie("version B montrée", pg.input_value("#message").startswith("Version courte pour Essai") and pg.locator("text=version B").count() == 1)
         avant = {x["variante"]: x["envoyes"] for x in api("comparaison")[1]}

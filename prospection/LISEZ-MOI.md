@@ -6,7 +6,7 @@ Outil privé, prévu à l'adresse `crm.abdelben.fr`. Il garde vos prospects, cr�
 
 | Fichier | Rôle |
 |---|---|
-| `src/index.js` | Programme : API, limite du jour, doublons, visites |
+| `src/index.js` | Programme : API, doublons, visites |
 | `src/regles.js` | Statuts, services, modèle de message, contrôles des champs |
 | `public/selection.js` | Recherche automatique : trouve, vérifie, ajoute |
 | `src/claude.js` | Échanges avec Claude, qui vérifie les finalistes |
@@ -106,7 +106,7 @@ Ajout à la main : `node outils/ajouter-prets.mjs liste.json` (ordinateur), puis
 
 - `prospects` : les fiches. `evenements` : ouvertures du lien, visites, envois.
 - `oppositions` : empreintes des coordonnées à ne plus contacter, gardées après suppression de la fiche.
-- `reglages` : limite du jour, durée de conservation, modèle.
+- `reglages` : durée de conservation, modèle.
 - Sauvegarde : Cloudflare permet de revenir en arrière de 7 jours (offre gratuite). Bouton « Télécharger mes prospects » dans Réglages.
 
 ## Comment une visite est comptée

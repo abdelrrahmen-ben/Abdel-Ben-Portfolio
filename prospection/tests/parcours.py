@@ -86,11 +86,10 @@ with sync_playwright() as pw:
     api("prospects/" + id_, "DELETE"); s, r = api("prospects", "POST", {**base, "telephone": p["telephone"]}); verifie("opposition gardée après suppression", s == 409 and "plus être contactée" in r["erreur"])
     s, _ = api("prospects", "POST", base, origine="https://pirate.example"); verifie("ordre venu d'un autre site refusé", s == 403)
 
-    # Limite du jour
-    _, c = api("contexte"); garde = c["reglages"]; api("contexte", "PUT", {**garde, "limite_jour": max(1, c["envoyes"])})
-    ids = [api("prospects", "POST", {**base, "entreprise": f"Limite {i} {unique}"})[1]["id"] for i in range(2)]
-    codes = [api(f"prospects/{i}/envoye", "POST", {"canal": "email"})[0] for i in ids]; verifie(f"limite du jour appliquée {codes}", codes[-1] == 409)
-    api("contexte", "PUT", garde); [api("prospects/" + i, "DELETE") for i in ids]
+    # Aucune limite de contacts par jour
+    ids = [api("prospects", "POST", {**base, "entreprise": f"Limite {i} {unique}"})[1]["id"] for i in range(12)]
+    codes = [api(f"prospects/{i}/envoye", "POST", {"canal": "email"})[0] for i in ids]; verifie(f"12 nouveaux contacts le même jour {codes}", codes == [200] * 12)
+    [api("prospects/" + i, "DELETE") for i in ids]
 
     # Démo normale et grand écran
     n = nav.new_page(viewport={"width": 1440, "height": 900}); n.goto(DEMO + "/"); verifie("démo normale intacte", n.locator(".prospect").count() == 0 and "Metz" in n.locator("h1").inner_text() and n.locator("text=Nathalie").count() == 1)

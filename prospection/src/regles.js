@@ -31,7 +31,6 @@ export const ACTIVITES = ["Plombier", "Plombier chauffagiste"];
 export const SOURCES = ["Recherche internet", "Fiche Google", "Registre des entreprises", "Liste officielle des artisans RGE", "Annuaire professionnel", "Recommandation", "Rencontre", "Sélection vérifiée"];
 
 export const REGLAGES = {
-  limite_jour: "10",
   duree_mois: "36",
   relance_jours: "4",
   relances_max: "2",
@@ -127,7 +126,7 @@ export function verifier(d, creation) {
   return { champs, erreurs };
 }
 
-// Date du jour à Paris, « 2026-12-24 » : la limite quotidienne repart à minuit chez vous.
+// Date du jour à Paris, « 2026-12-24 » : le compteur du jour repart à minuit chez vous.
 export const jourParis = (date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Paris" }).format(new Date(date));
 
 // « 2026-12-24 » + 2 → « 2026-12-28 » : une relance ne tombe jamais un samedi ou un dimanche.

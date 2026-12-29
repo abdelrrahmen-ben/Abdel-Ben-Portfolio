@@ -97,7 +97,7 @@ async function modifier(base, p, d) {
     const double = await doublon(base, apres, p.id);
     if (double && (double.certain || !d.forcer)) return erreur(409, `Déjà dans vos prospects : ${double.entreprise} (${double.ville}).`, { doublon: double });
   }
-  if (champs.statut === "message_envoye" && !p.message_envoye_le) return erreur(409, "Utilisez le bouton « C'est envoyé » : il compte dans votre limite du jour.");
+  if (champs.statut === "message_envoye" && !p.message_envoye_le) return erreur(409, "Utilisez le bouton « C'est envoyé » : il prévoit aussi la relance.");
   if (arret) champs.demo_active = 0;
   if (champs.site_verifie && p.statut === "a_verifier" && !champs.statut) champs.statut = "demo_generee";
   // Une réponse, un refus ou une vente arrête les relances. Une date choisie à la main est gardée.
@@ -123,10 +123,7 @@ async function marquerEnvoye(base, p, d) {
   if (["ne_plus", "gagne"].includes(p.statut)) return erreur(409, "Ce prospect ne doit plus recevoir de message de prospection.");
   if (!["whatsapp", "sms", "email"].includes(d.canal)) return erreur(400, "Canal inconnu.");
   const r = await reglages(base), le = maintenant(), jour = jourParis(le), quoi = etape(p);
-  if (quoi === "premier") {
-    const limite = Number(r.limite_jour);
-    if ((await envoyesAujourdhui(base)) >= limite) return erreur(409, `Limite atteinte : ${limite} nouveaux contacts aujourd'hui.`);
-  } else if (quoi === "relance") {
+  if (quoi === "relance") {
     if (p.dernier_message && jourParis(p.dernier_message) === jour) return erreur(409, "Vous lui avez déjà écrit aujourd'hui.");
     if (p.relances >= Number(r.relances_max)) return erreur(409, "Toutes les relances prévues sont faites.");
   }
@@ -169,7 +166,7 @@ async function changerLien(base, p, d) {
 
 async function enregistrerReglages(base, d) {
   const champs = {}, valeurs = {};
-  for (const [cle, min, max] of [["limite_jour", 1, 50], ["duree_mois", 1, 36], ["relance_jours", 1, 30], ["relances_max", 0, 3]]) {
+  for (const [cle, min, max] of [["duree_mois", 1, 36], ["relance_jours", 1, 30], ["relances_max", 0, 3]]) {
     const n = Number(d[cle]);
     if (d[cle] === "" || !Number.isInteger(n) || n < min || n > max) champs[cle] = `Un nombre entre ${min} et ${max}.`;
     valeurs[cle] = String(n);

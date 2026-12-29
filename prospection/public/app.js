@@ -63,7 +63,7 @@ async function accueil() {
   const [prospects, c] = await Promise.all([api("prospects"), api("contexte"), suivreClaude(claude)]);
   if (n !== rendu) return;
   ctx = c;
-  const faire = trier(prospects), pret = prets(prospects), limite = Number(ctx.reglages.limite_jour), reste = Math.max(0, limite - ctx.envoyes);
+  const faire = trier(prospects), pret = prets(prospects);
   const groupe = (titre, liste, ligne, aide) => {
     if (!liste.length) return null;
     const ul = el("ul", { className: "fiches" }, liste.slice(0, 3).map(ligne));
@@ -74,11 +74,9 @@ async function accueil() {
   page.replaceChildren(...[
     el("h1", {}, "Aujourd'hui"),
     el("section", { className: "carte-jour" },
-      el("p", { className: "compteur" }, el("b", {}, String(ctx.envoyes)), ` sur ${limite} nouveaux contacts`),
-      el("progress", { max: limite, value: ctx.envoyes, "aria-label": "Nouveaux contacts du jour" }),
-      !reste ? el("p", {}, "Objectif du jour atteint. La suite demain.")
-        : pret.length ? el("a", { className: "bouton plein large", href: "#/p/" + pret[0].id }, "Écrire au prochain client")
-          : el("a", { className: "bouton plein large", href: "#/chercher" }, "Rechercher des clients")),
+      el("p", { className: "compteur" }, el("b", {}, String(ctx.envoyes)), ctx.envoyes > 1 ? " nouveaux contacts" : " nouveau contact"),
+      pret.length ? el("a", { className: "bouton plein large", href: "#/p/" + pret[0].id }, "Écrire au prochain client")
+        : el("a", { className: "bouton plein large", href: "#/chercher" }, "Rechercher des clients")),
     claude,
     groupe("Ont vu leur démo", faire.vus, ligne((p) => "Vu le " + quand(p.derniere_visite)), "C'est le bon moment pour les appeler."),
     groupe("À relancer", faire.relances, ligne((p) => (p.relance_le < ctx.jour ? "Prévu " + enLettres(p.relance_le) : "Aujourd'hui"))),
@@ -334,7 +332,6 @@ const evenement = (x) => ({ message: () => `Message envoyé par ${CANAUX[x.detai
 
 function afficherFiche(p, texteSaisi) {
   const arret = p.statut === "ne_plus", fini = arret || p.statut === "gagne";
-  const plein = !p.message_envoye_le && ctx.envoyes >= Number(ctx.reglages.limite_jour);
   const maj = async (chemin, methode, corps, texte) => {
     let garde = document.getElementById("message")?.value; // un message en cours d'écriture n'est pas perdu
     const ancien = p.lien;
@@ -373,7 +370,7 @@ function afficherFiche(p, texteSaisi) {
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
     return el("button", {
-      type: "button", className: canal === "whatsapp" ? "bouton plein large" : "bouton", disabled: !possible || plein, title: possible ? "" : manque,
+      type: "button", className: canal === "whatsapp" ? "bouton plein large" : "bouton", disabled: !possible, title: possible ? "" : manque,
       onclick: () => {
         const url = liensEnvoi(p, zone.value)[canal];
         canal === "whatsapp" ? window.open(url, "_blank", "noopener") : (location.href = url);
@@ -392,7 +389,6 @@ function afficherFiche(p, texteSaisi) {
       patience ? el("p", { className: "attente" }, patience) : [
       el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : quoi === "relance" ? `Relance ${p.relances + 1} sur ${ctx.reglages.relances_max}` : "Votre message"), zone,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
-      plein && el("p", { className: "alerte" }, `Limite de ${ctx.reglages.limite_jour} nouveaux contacts atteinte pour aujourd'hui.`),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
       estFixe(p.telephone) && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
       el("div", { className: "actions" }, envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email"),
@@ -494,7 +490,6 @@ async function reglages() {
   if (n !== rendu) return;
   const r = ctx.reglages, petit = scores.length < 2 || scores.some((s) => s.envoyes < 30);
   const form = el("form", { className: "formulaire", noValidate: true },
-    champ("limite_jour", "Nouveaux contacts par jour", { type: "number", min: 1, max: 50, value: r.limite_jour, inputMode: "numeric" }, "Au-delà, WhatsApp risque de bloquer votre compte."),
     champ("duree_mois", "Durée de conservation, en mois", { type: "number", min: 1, max: 36, value: r.duree_mois, inputMode: "numeric" }, "Sans activité pendant cette durée, un prospect est supprimé automatiquement. Les clients gagnés sont gardés."),
     champ("modele", "Modèle s'il n'a pas de site", { zone: true, rows: 12, value: r.modele }, "Mots remplacés : {métier}, {entreprise}, {ville}, {zone} (« à Lyon »), {prenom}, {bonjour}, {lien_demo}. Gardez votre nom."),
     champ("modele_site", "Modèle s'il a déjà un site", { zone: true, rows: 12, value: r.modele_site }, "Utilisé quand l'adresse de son site est remplie sur la fiche."),
