@@ -123,10 +123,6 @@ async function marquerEnvoye(base, p, d) {
   if (["ne_plus", "gagne"].includes(p.statut)) return erreur(409, "Ce prospect ne doit plus recevoir de message de prospection.");
   if (!["whatsapp", "sms", "email"].includes(d.canal)) return erreur(400, "Canal inconnu.");
   const r = await reglages(base), le = maintenant(), jour = jourParis(le), quoi = etape(p);
-  if (quoi === "relance") {
-    if (p.dernier_message && jourParis(p.dernier_message) === jour) return erreur(409, "Vous lui avez déjà écrit aujourd'hui.");
-    if (p.relances >= Number(r.relances_max)) return erreur(409, "Toutes les relances prévues sont faites.");
-  }
   const relances = p.relances + (quoi === "relance");
   const suivante = quoi !== "libre" && relances < Number(r.relances_max) ? jourPlus(jour, Number(r.relance_jours)) : null;
   await base.batch([

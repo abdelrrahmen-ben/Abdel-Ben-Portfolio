@@ -61,7 +61,7 @@ Ensuite, dans deux fenêtres du Terminal :
 
 - Après un premier message, une relance est prévue 4 jours plus tard, puis une seconde, jamais le week-end. Les deux nombres se changent dans Réglages.
 - Elles s'arrêtent dès que le statut passe à une réponse, un refus, « Prospect perdu » ou « Client gagné ». Rien ne part tout seul.
-- Une seule relance par jour au plus, et pas avant la date prévue, sauf si la personne vient de regarder sa démo.
+- Vous pouvez relancer quand vous voulez, même le jour même : le délai est un conseil. Si la personne a regardé sa démo, le message prêt lui demande ce qu'elle en pense (`modele_vu` dans `src/regles.js`). « Personne recontactée » enregistre la relance.
 - Comparaison de messages : chaque prospect garde la même version, A ou B. Il faut au moins 30 envois de chaque pour comparer.
 
 ## Raccourci iPhone
