@@ -1,4 +1,4 @@
-import { aFaire, ecrire, estFixe, etape, liensEnvoi, lisible, suivi, variante } from "./message.js";
+import { aFaire, bilan, ecrire, estFixe, etape, liensEnvoi, lisible, suivi, variante } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -86,16 +86,40 @@ async function accueil() {
   ].filter(Boolean));
 }
 
-/* ---------- Suivi : les personnes recontactées ---------- */
+/* ---------- Suivi : les chiffres, puis les personnes recontactées ---------- */
+const MESURES = { messages: "Premiers messages", relances: "Relances", vus: "Démos vues", reponses: "Réponses" };
+function mesChiffres(faits) {
+  const b = bilan(faits.map((f) => ({ ...f, jour: jourDe(f.le) })), ctx.jour);
+  const zone = el("div", { className: "mesures" }), note = el("p", { className: "doux" });
+  const montrer = (mois) => {
+    const [vu, avant] = mois ? [b.mois, b.moisDernier] : [b.jour, b.hier];
+    const comparable = !mois || Object.values(avant).some(Boolean); // rien le mois dernier : pas de fausse hausse
+    zone.replaceChildren(...Object.entries(MESURES).map(([cle, titre]) => {
+      const ecart = vu[cle] - avant[cle];
+      return el("div", {}, el("p", {}, titre), el("b", {}, String(vu[cle])), comparable && el("p", { className: "ecart " + (ecart > 0 ? "hausse" : ecart < 0 ? "baisse" : "") },
+        ecart ? `${ecart > 0 ? "▲" : "▼"} ${Math.abs(ecart)} de ${ecart > 0 ? "plus" : "moins"}` : "Pareil"));
+    }));
+    note.textContent = !mois ? "Comparé à hier, journée entière." : comparable ? "Comparé au mois dernier, arrêté à la même date." : "Pas encore de comparaison : rien d'enregistré le mois dernier à la même date.";
+    boutons.forEach((x, i) => x.setAttribute("aria-pressed", String(!!i === mois)));
+  };
+  const boutons = ["Aujourd'hui", "Ce mois"].map((t, i) => el("button", { type: "button", onclick: () => montrer(!!i) }, t));
+  const court = (j) => new Intl.DateTimeFormat("fr-FR", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(j + "T12:00:00Z"));
+  montrer(false);
+  return el("section", { className: "carte-jour" }, el("div", { className: "bascule", role: "group", ariaLabel: "Période" }, boutons), zone, note,
+    b.jours.length > 0 && el("details", {}, el("summary", {}, "Jour par jour"), el("table", { className: "jours" },
+      el("thead", {}, el("tr", {}, ["Jour", "Messages", "Relances", "Vues", "Rép."].map((t) => el("th", { scope: "col" }, t)))),
+      el("tbody", {}, b.jours.map((j) => el("tr", {}, el("th", { scope: "row" }, court(j.jour)), Object.keys(MESURES).map((c) => el("td", {}, String(j[c])))))))));
+}
+
 async function suivre() {
   const n = ++rendu;
-  const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
+  const [prospects, c, faits] = await Promise.all([api("prospects"), api("contexte"), api("faits")]);
   if (n !== rendu) return;
   ctx = c;
   const max = Number(ctx.reglages.relances_max), g = suivi(prospects, max);
   const contacts = (p) => `Contacté ${p.relances + 1} fois`;
   const bloc = (titre, liste, detail, aide) => groupe(titre, liste, ligne(detail), aide) || el("section", { className: "groupe" }, el("h2", {}, titre, el("span", { className: "nombre" }, "0")), el("p", { className: "doux" }, aide));
-  page.replaceChildren(el("h1", {}, "Suivi"),
+  page.replaceChildren(el("h1", {}, "Suivi"), mesChiffres(faits),
     bloc("Ont répondu", g.repondu, (p) => ctx.statuts[p.statut], "Sur une fiche, touchez « Il a répondu » ou « Il a dit non ». La personne arrive ici."),
     bloc("J'attends leur réponse", g.attente, (p) => `${contacts(p)}, la dernière le ${quand(p.dernier_message)}`, "Vous les avez recontactés. Pas encore de réponse."),
     bloc("Pas répondu", g.silence, (p) => `${contacts(p)}, la dernière le ${quand(p.dernier_message)}`, `Contactés ${max + 1} fois sans réponse. Rien à faire de plus, sauf s'ils regardent encore leur démo : ils reviennent alors dans Aujourd'hui.`));

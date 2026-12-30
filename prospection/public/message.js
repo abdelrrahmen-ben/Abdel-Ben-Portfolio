@@ -44,7 +44,7 @@ export function aFaire(prospects, jour, jourDe, relancesMax) {
 }
 
 /* Ce que sont devenues les personnes contactées : elles ont répondu, on attend, ou toutes les relances sont restées sans réponse. */
-const REPONSES = ["interesse", "discussion", "rendez_vous", "devis", "gagne", "ne_plus"];
+export const REPONSES = ["interesse", "discussion", "rendez_vous", "devis", "gagne", "ne_plus"];
 export function suivi(prospects, relancesMax) {
   const g = { repondu: [], attente: [], silence: [] };
   for (const p of prospects) {
@@ -55,6 +55,24 @@ export function suivi(prospects, relancesMax) {
   }
   for (const l of Object.values(g)) l.sort((a, b) => (b.dernier_message || "").localeCompare(a.dernier_message || ""));
   return g;
+}
+
+/* Chiffres du jour et du mois. « faits » : { type, id, jour }. Un mois se compare au précédent arrêté à la même date.
+   Une démo ouverte dix fois par la même personne compte pour une seule personne. */
+export const moisAvant = (jour) => { const [a, m] = jour.split("-").map(Number); return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`; };
+export function bilan(faits, jour) {
+  const compte = (de, a) => {
+    const vus = new Set(), c = { messages: 0, relances: 0, vus: 0, reponses: 0 };
+    for (const f of faits) if (f.jour >= de && f.jour <= a) f.type === "vus" ? vus.add(f.id) : c[f.type]++;
+    return { ...c, vus: vus.size };
+  };
+  const hier = new Date(Date.parse(jour) - 864e5).toISOString().slice(0, 10), avant = moisAvant(jour);
+  const jours = [...new Set(faits.map((f) => f.jour))].filter((j) => j >= avant + "-01" && j <= jour).sort().reverse();
+  return {
+    jour: compte(jour, jour), hier: compte(hier, hier),
+    mois: compte(jour.slice(0, 8) + "01", jour), moisDernier: compte(avant + "-01", avant + jour.slice(7)),
+    jours: jours.map((j) => ({ jour: j, ...compte(j, j) })),
+  };
 }
 
 // En France, seuls les 06 et 07 sont des mobiles.

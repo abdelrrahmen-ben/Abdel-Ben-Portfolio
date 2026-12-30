@@ -4,7 +4,7 @@ import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonN
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -215,4 +215,16 @@ test("suivi : chaque personne contactée est rangée une seule fois", () => {
   const p = (id, statut, relances, message_envoye_le = "2026-12-20") => ({ id, statut, relances, message_envoye_le, dernier_message: message_envoye_le });
   const g = suivi([p("neuf", "demo_generee", 0, null), p("un", "message_envoye", 0), p("deux", "demo_consultee", 1), p("trois", "demo_consultee", 2), p("oui", "discussion", 2), p("non", "ne_plus", 1), p("jamais", "ne_plus", 0, null), p("perdu", "perdu", 2)], 2);
   assert.deepEqual(Object.values(g).map((l) => l.map((x) => x.id)), [["oui", "non"], ["deux"], ["trois"]]);
+});
+
+test("chiffres : jour, veille, mois dernier à la même date, une personne par démo vue", () => {
+  const f = (type, id, jour) => ({ type, id, jour });
+  const b = bilan([f("messages", "a", "2027-01-01"), f("messages", "b", "2027-01-01"), f("relances", "a", "2026-12-31"), f("vus", "a", "2027-01-01"), f("vus", "a", "2027-01-01"),
+    f("messages", "c", "2026-12-01"), f("reponses", "c", "2026-12-02"), f("messages", "d", "2026-11-30")], "2027-01-01");
+  assert.deepEqual(b.jour, { messages: 2, relances: 0, vus: 1, reponses: 0 });
+  assert.deepEqual(b.hier, { messages: 0, relances: 1, vus: 0, reponses: 0 });
+  assert.deepEqual(b.mois, b.jour);
+  assert.deepEqual(b.moisDernier, { messages: 1, relances: 0, vus: 0, reponses: 0 });
+  assert.deepEqual(b.jours.map((j) => j.jour), ["2027-01-01", "2026-12-31", "2026-12-02", "2026-12-01"]);
+  assert.equal(bilan([f("vus", "a", "2027-02-10"), f("vus", "a", "2027-02-11")], "2027-03-31").moisDernier.vus, 1);
 });

@@ -5,7 +5,7 @@ import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
 import { claudeActif, lancer, robot, suivi } from "./claude.js";
-import { EN_ATTENTE, aFaire, etape } from "../public/message.js";
+import { EN_ATTENTE, REPONSES, aFaire, etape, moisAvant } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -142,6 +142,18 @@ async function comparaison(base) {
     FROM prospects p WHERE variante <> '' GROUP BY variante ORDER BY variante`).all();
   return results;
 }
+/* Ce qui s'est passé depuis le début du mois dernier. Une personne ne compte qu'une réponse, à la date de la première.
+   Réponse notée par erreur puis remise en attente : elle n'est plus comptée. */
+async function faits(base) {
+  const liste = (l) => `('${l.join("', '")}')`; // statuts fixés dans le code, jamais par la requête
+  const { results } = await base.prepare(`SELECT 'messages' AS type, id, message_envoye_le AS le FROM prospects WHERE message_envoye_le >= ?1
+    UNION ALL SELECT CASE type WHEN 'visite' THEN 'vus' ELSE 'relances' END, prospect_id, le FROM evenements WHERE type IN ('visite', 'relance') AND le >= ?1
+    UNION ALL SELECT 'reponses', p.id, MIN(e.le) FROM evenements e JOIN prospects p ON p.id = e.prospect_id
+      WHERE e.type = 'statut' AND e.detail IN ${liste(REPONSES)} AND p.message_envoye_le IS NOT NULL AND p.statut NOT IN ${liste(EN_ATTENTE)}
+      GROUP BY p.id HAVING MIN(e.le) >= ?1`)
+    .bind(new Date(Date.parse(moisAvant(jourParis(Date.now())) + "-01") - 864e5).toISOString()).all();
+  return results;
+}
 async function historique(base, p) {
   const { results } = await base.prepare("SELECT type, detail, le FROM evenements WHERE prospect_id = ? AND type <> 'ouverture' ORDER BY le DESC, id DESC LIMIT 100").bind(p.id).all();
   return reponse(200, [...results, { type: "creation", detail: p.source, le: p.cree_le }]);
@@ -275,6 +287,7 @@ async function api(requete, env, chemin) {
   if (chemin === "claude" && m === "POST") return lancer(base, env, d, { code, empreinte, origine: new URL(requete.url).origin });
   if (chemin === "web" && m === "POST") return chercherWeb(env, d);
   if (chemin === "comparaison" && m === "GET") return reponse(200, await comparaison(base));
+  if (chemin === "faits" && m === "GET") return reponse(200, await faits(base));
   if (chemin === "export" && m === "GET") return exporter(base);
   if (chemin === "prospects" && m === "GET") {
     const { results } = await base.prepare(`${FICHE} ORDER BY p.modifie_le DESC`).all();

@@ -63,6 +63,11 @@ with sync_playwright() as pw:
         # Suivi : chacun dans son groupe
         pg.goto("about:blank"); pg.goto(CRM + "/#/suivi"); pg.wait_for_selector(".groupe"); [b.click() for b in reversed(pg.locator("button:has-text('Voir les')").all())]; photo("t10-suivi")
         verifie("suivi : bons groupes", f"Repond {u}" in groupe("Ont répondu").inner_text() and f"Non {u}" in groupe("Ont répondu").inner_text() and f"Vu {u}" in groupe("attends leur réponse").inner_text() and f"Relance {u}" in groupe("Pas répondu").inner_text() and "Contacté 3 fois" in groupe("Pas répondu").inner_text())
+        chiffre = lambda t: int(pg.locator(".mesures > div", has_text=t).locator("b").inner_text())
+        aujourdhui = [f for f in api("faits")[1] if f["le"][:10] == time.strftime("%Y-%m-%d", time.gmtime())]
+        verifie("chiffres du jour", chiffre("Relances") == sum(f["type"] == "relances" for f in aujourdhui) > 0 and chiffre("Réponses") == sum(f["type"] == "reponses" for f in aujourdhui) >= 2)
+        jour_rep = chiffre("Réponses"); pg.click("text=Ce mois"); verifie("chiffres du mois", chiffre("Réponses") >= jour_rep and "mois dernier" in pg.locator(".carte-jour").inner_text())
+        pg.click("summary:text-is('Jour par jour')"); photo("t12-mois")
         verifie("suivi : rien ne dépasse, même à 320", not pg.evaluate("document.documentElement.scrollWidth > innerWidth")); pg.set_viewport_size({"width": 320, "height": 640}); verifie("menu à 320", pg.evaluate("[...document.querySelectorAll('nav a')].every((a) => a.scrollWidth <= a.clientWidth) && document.documentElement.scrollWidth <= innerWidth")); photo("t11-320"); pg.set_viewport_size({"width": 390, "height": 844})
         # Raccourci iPhone
         def chiffres(c, m="GET"):

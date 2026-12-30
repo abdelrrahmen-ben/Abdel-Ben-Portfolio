@@ -62,6 +62,7 @@ Ensuite, dans deux fenêtres du Terminal :
 - Après un premier message, une relance est prévue 4 jours plus tard, puis une seconde, jamais le week-end. Les deux nombres se changent dans Réglages.
 - Elles s'arrêtent dès que le statut passe à une réponse, un refus, « Prospect perdu » ou « Client gagné ». Rien ne part tout seul.
 - Vous pouvez relancer quand vous voulez, même le jour même : le délai est un conseil. Si la personne a regardé sa démo, le message prêt lui demande ce qu'elle en pense (`modele_vu` dans `src/regles.js`). « Personne recontactée » enregistre la relance.
+- En haut de Suivi, les chiffres du jour (comparés à hier) et du mois (comparés au mois dernier à la même date), puis « Jour par jour » sur deux mois. Une personne compte une seule réponse, le jour où vous la notez. Supprimer une fiche retire ses chiffres.
 - L'onglet Suivi range les personnes recontactées : « Ont répondu », « J'attends leur réponse », « Pas répondu » (toutes les relances faites, soit 3 contacts avec le réglage de départ).
 - Comparaison de messages : chaque prospect garde la même version, A ou B. Il faut au moins 30 envois de chaque pour comparer.
 
