@@ -43,6 +43,20 @@ export function aFaire(prospects, jour, jourDe, relancesMax) {
   return g;
 }
 
+/* Ce que sont devenues les personnes contactées : elles ont répondu, on attend, ou toutes les relances sont restées sans réponse. */
+const REPONSES = ["interesse", "discussion", "rendez_vous", "devis", "gagne", "ne_plus"];
+export function suivi(prospects, relancesMax) {
+  const g = { repondu: [], attente: [], silence: [] };
+  for (const p of prospects) {
+    if (!p.message_envoye_le) continue;
+    if (REPONSES.includes(p.statut)) g.repondu.push(p);
+    else if (etape(p) === "relance" && p.relances >= relancesMax) g.silence.push(p);
+    else if (etape(p) === "relance" && p.relances) g.attente.push(p);
+  }
+  for (const l of Object.values(g)) l.sort((a, b) => (b.dernier_message || "").localeCompare(a.dernier_message || ""));
+  return g;
+}
+
 // En France, seuls les 06 et 07 sont des mobiles.
 export const estFixe = (tel) => /^\+33[1-589]/.test(tel);
 export const lisible = (tel) => (/^\+33\d{9}$/.test(tel) ? ("0" + tel.slice(3)).replace(/(\d\d)(?=\d)/g, "$1 ") : tel);

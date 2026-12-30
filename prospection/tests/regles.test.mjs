@@ -4,7 +4,7 @@ import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonN
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, variante, liensEnvoi, lisible } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -209,4 +209,10 @@ test("recherche web : annuaires écartés, nom reconnu dans l'adresse, nom comme
   assert.ok(porteSonNom("eco-roy.fr", { entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)" }));
   assert.ok(!porteSonNom("oceaneplomberie.fr", { entreprise: "Plomberie Perez Julien" }));
   assert.ok(domaines({ entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)", cp: "75012", email: "" }).includes("eco-roy.fr"));
+});
+
+test("suivi : chaque personne contactée est rangée une seule fois", () => {
+  const p = (id, statut, relances, message_envoye_le = "2026-12-20") => ({ id, statut, relances, message_envoye_le, dernier_message: message_envoye_le });
+  const g = suivi([p("neuf", "demo_generee", 0, null), p("un", "message_envoye", 0), p("deux", "demo_consultee", 1), p("trois", "demo_consultee", 2), p("oui", "discussion", 2), p("non", "ne_plus", 1), p("jamais", "ne_plus", 0, null), p("perdu", "perdu", 2)], 2);
+  assert.deepEqual(Object.values(g).map((l) => l.map((x) => x.id)), [["oui", "non"], ["deux"], ["trois"]]);
 });

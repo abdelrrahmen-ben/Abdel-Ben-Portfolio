@@ -1,4 +1,4 @@
-import { aFaire, ecrire, estFixe, etape, liensEnvoi, lisible, variante } from "./message.js";
+import { aFaire, ecrire, estFixe, etape, liensEnvoi, lisible, suivi, variante } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -57,6 +57,14 @@ const lignePrete = (p) => el("li", {}, el("a", { href: "#/p/" + p.id },
   el("span", { className: "doux" }, [p.prenom, p.ville].filter(Boolean).join(" · ")),
   el("span", { className: "statut" }, p.site ? "Site à améliorer" : "Sans site")));
 
+const groupe = (titre, liste, ligne, aide) => {
+  if (!liste.length) return null;
+  const ul = el("ul", { className: "fiches" }, liste.slice(0, 3).map(ligne));
+  return el("section", { className: "groupe" }, el("h2", {}, titre, el("span", { className: "nombre" }, String(liste.length))), aide && el("p", { className: "doux" }, aide), ul,
+    liste.length > 3 && el("button", { type: "button", className: "bouton", onclick: (e) => { ul.replaceChildren(...liste.map(ligne)); e.currentTarget.remove(); } }, `Voir les ${liste.length}`));
+};
+const ligne = (detail) => (p) => el("li", {}, el("a", { href: "#/p/" + p.id }, el("span", { className: "fiche-nom" }, p.entreprise), el("span", { className: "doux" }, p.ville), el("span", { className: "doux visite" }, detail(p))));
+
 async function accueil() {
   const n = ++rendu;
   const claude = el("section", { className: "carte-jour", hidden: true });
@@ -64,13 +72,6 @@ async function accueil() {
   if (n !== rendu) return;
   ctx = c;
   const faire = trier(prospects), pret = prets(prospects);
-  const groupe = (titre, liste, ligne, aide) => {
-    if (!liste.length) return null;
-    const ul = el("ul", { className: "fiches" }, liste.slice(0, 3).map(ligne));
-    return el("section", { className: "groupe" }, el("h2", {}, titre, el("span", { className: "nombre" }, String(liste.length))), aide && el("p", { className: "doux" }, aide), ul,
-      liste.length > 3 && el("button", { type: "button", className: "bouton", onclick: (e) => { ul.replaceChildren(...liste.map(ligne)); e.currentTarget.remove(); } }, `Voir les ${liste.length}`));
-  };
-  const ligne = (detail) => (p) => el("li", {}, el("a", { href: "#/p/" + p.id }, el("span", { className: "fiche-nom" }, p.entreprise), el("span", { className: "doux" }, p.ville), el("span", { className: "doux visite" }, detail(p))));
   page.replaceChildren(...[
     el("h1", {}, "Aujourd'hui"),
     el("section", { className: "carte-jour" },
@@ -83,6 +84,21 @@ async function accueil() {
     groupe("Clients prêts", pret, lignePrete),
     groupe("À vérifier", faire.verifier, ligne((p) => lisible(p.telephone) || "Sans téléphone")),
   ].filter(Boolean));
+}
+
+/* ---------- Suivi : les personnes recontactées ---------- */
+async function suivre() {
+  const n = ++rendu;
+  const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
+  if (n !== rendu) return;
+  ctx = c;
+  const max = Number(ctx.reglages.relances_max), g = suivi(prospects, max);
+  const contacts = (p) => `Contacté ${p.relances + 1} fois`;
+  const bloc = (titre, liste, detail, aide) => groupe(titre, liste, ligne(detail), aide) || el("section", { className: "groupe" }, el("h2", {}, titre, el("span", { className: "nombre" }, "0")), el("p", { className: "doux" }, aide));
+  page.replaceChildren(el("h1", {}, "Suivi"),
+    bloc("Ont répondu", g.repondu, (p) => ctx.statuts[p.statut], "Sur une fiche, touchez « Il a répondu » ou « Il a dit non ». La personne arrive ici."),
+    bloc("J'attends leur réponse", g.attente, (p) => `${contacts(p)}, la dernière le ${quand(p.dernier_message)}`, "Vous les avez recontactés. Pas encore de réponse."),
+    bloc("Pas répondu", g.silence, (p) => `${contacts(p)}, la dernière le ${quand(p.dernier_message)}`, `Contactés ${max + 1} fois sans réponse. Rien à faire de plus, sauf s'ils regardent encore leur démo : ils reviennent alors dans Aujourd'hui.`));
 }
 
 /* ---------- Tous les prospects ---------- */
@@ -362,7 +378,7 @@ function afficherFiche(p, texteSaisi) {
   const epuise = p.relances >= Number(ctx.reglages.relances_max);
   // Un conseil, jamais un blocage : c'est vous qui décidez quand relancer.
   const conseil = quoi !== "relance" ? "" : p.derniere_visite > p.dernier_message ? "Il a regardé sa démo : c'est le bon moment pour lui écrire."
-    : epuise ? "Toutes les relances prévues sont faites. Sans réponse, classez-le dans « Prospect perdu »."
+    : epuise ? "Toutes les relances prévues sont faites : il est rangé dans Suivi, « Pas répondu »."
       : ecritAujourdhui ? "Vous lui avez déjà écrit aujourd'hui."
         : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}.` : "";
   let dernierCanal = p.telephone ? "whatsapp" : "email";
@@ -535,7 +551,7 @@ async function reglages() {
 
 /* ---------- Navigation ---------- */
 const vueActive = () => { const v = location.hash.split("/")[1] || ""; return v === "prets" ? "chercher" : v; };
-const VUES = { "": accueil, chercher, prospects: liste, ajouter, reglages };
+const VUES = { "": accueil, chercher, suivi: suivre, prospects: liste, ajouter, reglages };
 async function aller() {
   const vue = vueActive(), id = location.hash.split("/")[2], onglet = "#/" + ({ p: "prospects", ajouter: "prospects" }[vue] ?? vue);
   document.querySelectorAll("nav a").forEach((a) => a.getAttribute("href") === onglet ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));

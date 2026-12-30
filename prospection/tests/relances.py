@@ -60,6 +60,10 @@ with sync_playwright() as pw:
         pg.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copie = t; } } })"); pg.click("text=Copier le message"); pg.wait_for_selector("text=Message copié"); verifie("message copié", pg.evaluate("window.copie") == avis)
         pg.click("text=Personne recontactée"); pg.wait_for_selector("text=Recontact enregistré"); verifie("recontact enregistré", lire(vu)["relances"] == 1 and "déjà écrit" in pg.locator(".attente").inner_text()); photo("t9-recontacte")
         sql(f"INSERT INTO evenements (prospect_id, type, le) VALUES ('{vu}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 minute'));")
+        # Suivi : chacun dans son groupe
+        pg.goto("about:blank"); pg.goto(CRM + "/#/suivi"); pg.wait_for_selector(".groupe"); [b.click() for b in reversed(pg.locator("button:has-text('Voir les')").all())]; photo("t10-suivi")
+        verifie("suivi : bons groupes", f"Repond {u}" in groupe("Ont répondu").inner_text() and f"Non {u}" in groupe("Ont répondu").inner_text() and f"Vu {u}" in groupe("attends leur réponse").inner_text() and f"Relance {u}" in groupe("Pas répondu").inner_text() and "Contacté 3 fois" in groupe("Pas répondu").inner_text())
+        verifie("suivi : rien ne dépasse, même à 320", not pg.evaluate("document.documentElement.scrollWidth > innerWidth")); pg.set_viewport_size({"width": 320, "height": 640}); verifie("menu à 320", pg.evaluate("[...document.querySelectorAll('nav a')].every((a) => a.scrollWidth <= a.clientWidth) && document.documentElement.scrollWidth <= innerWidth")); photo("t11-320"); pg.set_viewport_size({"width": 390, "height": 844})
         # Raccourci iPhone
         def chiffres(c, m="GET"):
             r = urllib.request.Request(CRM + "/chiffres", headers={"Code": c} if c else {}, method=m)
