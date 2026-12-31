@@ -1,4 +1,4 @@
-import { aFaire, bilan, ecrire, estFixe, etape, liensEnvoi, lisible, suivi, variante } from "./message.js";
+import { aFaire, bilan, ecrire, estFixe, etape, insiste, liensEnvoi, lisible, suivi, variante } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -79,6 +79,7 @@ async function accueil() {
       pret.length ? el("a", { className: "bouton plein large", href: "#/p/" + pret[0].id }, "Écrire au prochain client")
         : el("a", { className: "bouton plein large", href: "#/chercher" }, "Rechercher des clients")),
     claude,
+    groupe("Liens à couper", faire.couper, ligne((p) => "Annoncé jusqu'au " + enLettres(p.coupure_le)), "Ils n'ont pas répondu au dernier message. Ouvrez la fiche et touchez « Couper le lien »."),
     groupe("Ont vu leur démo", faire.vus, ligne((p) => "Vu le " + quand(p.derniere_visite)), "C'est le bon moment pour leur demander ce qu'ils en pensent."),
     groupe("À relancer", faire.relances, ligne((p) => (p.relance_le < ctx.jour ? "Prévu " + enLettres(p.relance_le) : "Aujourd'hui"))),
     groupe("Clients prêts", pret, lignePrete),
@@ -376,7 +377,7 @@ function afficherFiche(p, texteSaisi) {
     let garde = document.getElementById("message")?.value; // un message en cours d'écriture n'est pas perdu
     const ancien = p.lien;
     const nouveau = await api(`prospects/${p.id}${chemin}`, methode, corps);
-    if (chemin === "/envoye" || etape(nouveau) !== etape(p)) garde = undefined; // le modèle suivant prend la place
+    if (chemin === "/envoye" || corps?.action === "desactiver" || etape(nouveau) !== etape(p)) garde = undefined; // le modèle suivant prend la place
     ctx = await api("contexte");
     if (location.hash === "#/p/" + p.id) afficherFiche(nouveau, garde?.replaceAll(ancien, nouveau.lien));
     if (texte) dire(texte);
@@ -396,17 +397,21 @@ function afficherFiche(p, texteSaisi) {
   });
 
   /* Message */
-  const quoi = etape(p), lettre = variante(p, ctx.reglages);
-  const modele = quoi === "libre" ? "" : ecrire(quoi === "relance" ? (p.derniere_visite ? ctx.reglages.modele_vu : ctx.reglages.modele_relance) : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, p);
+  const quoi = etape(p), lettre = variante(p, ctx.reglages), dernier = insiste(p), annonce = quoi === "relance" && p.demo_active && p.coupure_le;
+  const modeleRelance = dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
+  const modele = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) });
   const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
   const epuise = p.relances >= Number(ctx.reglages.relances_max);
   // Un conseil, jamais un blocage : c'est vous qui décidez quand relancer.
-  const conseil = quoi !== "relance" ? "" : p.derniere_visite > p.dernier_message ? "Il a regardé sa démo : c'est le bon moment pour lui écrire."
+  const conseil = quoi !== "relance" ? ""
+    : annonce ? (p.coupure_le < ctx.jour ? `Vous aviez annoncé sa démo en ligne jusqu'au ${enLettres(p.coupure_le)}. Vous pouvez couper le lien.` : `Dernier message envoyé : sa démo reste en ligne jusqu'au ${enLettres(p.coupure_le)}. Le CRM vous rappellera de couper le lien.`)
+    : dernier ? `${p.visites} visites et pas de réponse. Le mieux est de l'appeler. Sinon, voici un dernier message, à envoyer avant de couper le lien.`
+    : p.demo_active && p.derniere_visite > p.dernier_message ? "Il a regardé sa démo : c'est le bon moment pour lui écrire."
     : epuise ? "Toutes les relances prévues sont faites : il est rangé dans Suivi, « Pas répondu »."
       : ecritAujourdhui ? "Vous lui avez déjà écrit aujourd'hui."
         : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}.` : "";
   let dernierCanal = p.telephone ? "whatsapp" : "email";
-  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite ? 4 : 11, value: texteSaisi ?? modele });
+  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier ? 4 : 11, value: texteSaisi ?? modele });
   const confirmer = el("div", { className: "confirmer", hidden: true });
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
@@ -430,13 +435,14 @@ function afficherFiche(p, texteSaisi) {
         el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "discussion" }, "Relances arrêtées")) }, "Il a répondu"),
         el("button", { type: "button", className: "bouton", onclick: action(async () => { if (confirm(`${p.entreprise} a dit non ? Vous ne pourrez plus lui écrire et son lien sera coupé.`)) await maj("", "PATCH", { statut: "ne_plus" }, "Ne sera plus contacté"); }) }, "Il a dit non")),
       conseil && el("p", { className: "attente" }, conseil),
-      el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone,
+      el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : annonce ? "Votre message" : dernier ? "Dernier message" : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
       estFixe(p.telephone) && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
       el("div", { className: "actions" }, envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email"),
         el("button", { type: "button", className: "bouton", onclick: action(() => copier(zone.value, "Message copié")) }, "Copier le message")),
-      quoi === "premier" ? confirmer : el("button", { type: "button", className: "bouton large", onclick: action(() => maj("/envoye", "POST", { canal: dernierCanal, variante: lettre }, "Recontact enregistré")) }, "Personne recontactée")];
+      quoi === "premier" ? confirmer : el("button", { type: "button", className: "bouton large", onclick: action(() => maj("/envoye", "POST", { canal: dernierCanal, variante: lettre, dernier: dernier && zone.value.includes(enLettres(ctx.coupure)) }, "Recontact enregistré")) }, "Personne recontactée"),
+      (dernier || annonce) && el("button", { type: "button", className: "bouton danger large", onclick: action(async () => { if (confirm(`Couper le lien de ${p.entreprise} ? La personne verra la démo générale, sans son nom. Vous pourrez réactiver le lien.`)) await maj("/lien", "POST", { action: "desactiver" }, "Lien coupé"); }) }, "Couper le lien")];
 
   /* Prospect venu du registre : téléphone et absence de site à vérifier avant d'écrire */
   const aVerifier = p.statut === "a_verifier";

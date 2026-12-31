@@ -4,7 +4,7 @@ import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonN
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -110,7 +110,7 @@ test("à faire aujourd'hui : chaque prospect dans un seul groupe, le bon", () =>
     fini: p({ relance_le: "2026-12-29", relances: 2 }), averif: p({ statut: "a_verifier", message_envoye_le: null, dernier_message: null }), non: p({ statut: "ne_plus" }), parle: p({ statut: "discussion", relance_le: "2026-12-29" }),
   };
   const g = aFaire(Object.values(l), "2026-12-29", jourParis, 2);
-  assert.deepEqual(g, { vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], verifier: [l.averif] });
+  assert.deepEqual(g, { couper: [], vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], verifier: [l.averif] });
   assert.deepEqual([l.neuf, l.due, l.parle].map(etape), ["premier", "relance", "libre"]);
 });
 test("portable lu sur un site", () => {
@@ -227,4 +227,16 @@ test("chiffres : jour, veille, mois dernier à la même date, une personne par d
   assert.deepEqual(b.moisDernier, { messages: 1, relances: 0, vus: 0, reponses: 0 });
   assert.deepEqual(b.jours.map((j) => j.jour), ["2027-01-01", "2026-12-31", "2026-12-02", "2026-12-01"]);
   assert.equal(bilan([f("vus", "a", "2027-02-10"), f("vus", "a", "2027-02-11")], "2027-03-31").moisDernier.vus, 1);
+});
+
+test("dernier message : 3 visites, une relance, pas de réponse ; lien à couper après le jour annoncé", () => {
+  const p = { id: "a", statut: "demo_consultee", message_envoye_le: "2026-12-30", relances: 1, visites: 3, demo_active: 1, coupure_le: null, dernier_message: "2026-12-30", derniere_visite: "2026-12-31" };
+  assert.ok(insiste(p));
+  for (const x of [{ visites: 2 }, { relances: 0 }, { demo_active: 0 }, { statut: "discussion" }, { coupure_le: "2027-01-04" }]) assert.ok(!insiste({ ...p, ...x }), JSON.stringify(x));
+  const range = (x, jour) => Object.entries(aFaire([{ ...p, ...x }], jour, (d) => d, 2)).filter(([, l]) => l.length).map(([c]) => c);
+  assert.deepEqual(range({ coupure_le: "2027-01-04" }, "2027-01-04"), ["vus"]);
+  assert.deepEqual(range({ coupure_le: "2027-01-04" }, "2027-01-05"), ["couper"]);
+  assert.deepEqual(range({ coupure_le: "2027-01-04", statut: "discussion" }, "2027-01-05"), []);
+  assert.deepEqual(range({ demo_active: 0 }, "2027-01-05"), []);
+  assert.equal(suivi([{ ...p, demo_active: 0 }], 2).silence.length, 1);
 });

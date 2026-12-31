@@ -60,6 +60,16 @@ with sync_playwright() as pw:
         pg.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copie = t; } } })"); pg.click("text=Copier le message"); pg.wait_for_selector("text=Message copié"); verifie("message copié", pg.evaluate("window.copie") == avis)
         pg.click("text=Personne recontactée"); pg.wait_for_selector("text=Recontact enregistré"); verifie("recontact enregistré", lire(vu)["relances"] == 1 and "déjà écrit" in pg.locator(".attente").inner_text()); photo("t9-recontacte")
         sql(f"INSERT INTO evenements (prospect_id, type, le) VALUES ('{vu}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 minute'));")
+        # Trois visites sans réponse : dernier message, puis lien coupé
+        curieux = creer("Curieux", "37"); envoyer(curieux); envoyer(curieux)
+        sql("".join(f"INSERT INTO evenements (prospect_id, type, le) VALUES ('{curieux}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+{k} minutes'));" for k in (1, 2, 3)))
+        fiche(curieux); pg.wait_for_selector("#message"); photo("t13-dernier"); t = pg.input_value("#message"); limite = api("contexte")[1]["coupure"]
+        verifie("dernier message : date, ni trou ni accolade", f"Curieux {u}" in t and "jusqu'au " in t and str(int(limite[8:])) + " " in t and "{" not in t and "undefined" not in t)
+        pg.click("text=Personne recontactée"); pg.wait_for_selector("text=Recontact enregistré"); p = lire(curieux); photo("t14-annonce")
+        verifie("coupure notée, plus de relance prévue", p["coupure_le"] == limite and p["relance_le"] is None and pg.input_value("#message") == "")
+        sql(f"UPDATE prospects SET coupure_le = date('now', '-2 days') WHERE id = '{curieux}'"); pg.goto("about:blank"); pg.goto(CRM + "/"); pg.wait_for_selector(".groupe"); verifie("rappel sur l'accueil", f"Curieux {u}" in groupe("Liens à couper").inner_text())
+        fiche(curieux); pg.click("button:text-is('Couper le lien')"); pg.wait_for_selector("text=Lien coupé"); p = lire(curieux); verifie("lien coupé, rappel effacé", p["demo_active"] == 0 and p["coupure_le"] is None and pg.locator("button:text-is('Couper le lien')").count() == 0)
+        api(f"prospects/{curieux}/lien", "POST", {"action": "activer"}); fiche(curieux); pg.fill("#message", "Mon texte à moi"); pg.click("text=Personne recontactée"); pg.wait_for_selector("text=Recontact enregistré"); verifie("autre texte : aucune coupure annoncée", lire(curieux)["coupure_le"] is None); api("prospects/" + curieux, "DELETE"); ids.remove(curieux)
         # Suivi : chacun dans son groupe
         pg.goto("about:blank"); pg.goto(CRM + "/#/suivi"); pg.wait_for_selector(".groupe"); [b.click() for b in reversed(pg.locator("button:has-text('Voir les')").all())]; photo("t10-suivi")
         verifie("suivi : bons groupes", f"Repond {u}" in groupe("Ont répondu").inner_text() and f"Non {u}" in groupe("Ont répondu").inner_text() and f"Vu {u}" in groupe("attends leur réponse").inner_text() and f"Relance {u}" in groupe("Pas répondu").inner_text() and "Contacté 3 fois" in groupe("Pas répondu").inner_text())

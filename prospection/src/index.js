@@ -19,6 +19,7 @@ const ENTETES = {
 };
 const reponse = (statut, corps) => Response.json(corps, { status: statut });
 const erreur = (statut, message, plus) => reponse(statut, { erreur: message, ...plus });
+const DELAI_COUPURE = 4; // jours entre le dernier message et la coupure du lien
 const maintenant = () => new Date().toISOString();
 const code = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
 
@@ -124,10 +125,11 @@ async function marquerEnvoye(base, p, d) {
   if (!["whatsapp", "sms", "email"].includes(d.canal)) return erreur(400, "Canal inconnu.");
   const r = await reglages(base), le = maintenant(), jour = jourParis(le), quoi = etape(p);
   const relances = p.relances + (quoi === "relance");
-  const suivante = quoi !== "libre" && relances < Number(r.relances_max) ? jourPlus(jour, Number(r.relance_jours)) : null;
+  const coupure = quoi === "relance" && d.dernier === true ? jourPlus(jour, DELAI_COUPURE) : p.coupure_le;
+  const suivante = quoi !== "libre" && !coupure && relances < Number(r.relances_max) ? jourPlus(jour, Number(r.relance_jours)) : null;
   await base.batch([
-    base.prepare("UPDATE prospects SET message_envoye_le = ?, statut = ?, relances = ?, relance_le = ?, variante = ?, modifie_le = ? WHERE id = ?")
-      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, relances, suivante, p.variante || (p.site ? "S" : d.variante === "B" ? "B" : "A"), le, p.id),
+    base.prepare("UPDATE prospects SET message_envoye_le = ?, statut = ?, relances = ?, relance_le = ?, coupure_le = ?, variante = ?, modifie_le = ? WHERE id = ?")
+      .bind(p.message_envoye_le || le, AVANT_ENVOI.includes(p.statut) ? "message_envoye" : p.statut, relances, suivante, coupure, p.variante || (p.site ? "S" : d.variante === "B" ? "B" : "A"), le, p.id),
     evenement(base, p.id, quoi === "relance" ? "relance" : "message", d.canal),
   ]);
   return reponse(200, presenter(await lire(base, p.id)));
@@ -162,9 +164,9 @@ async function historique(base, p) {
 async function changerLien(base, p, d) {
   if (p.statut === "ne_plus") return erreur(409, "Cette personne a demandé à ne plus être contactée.");
   const ordres = {
-    regenerer: ["UPDATE prospects SET demo_code = ?, demo_active = 1 WHERE id = ?", code()],
-    activer: ["UPDATE prospects SET demo_active = ? WHERE id = ?", 1],
-    desactiver: ["UPDATE prospects SET demo_active = ? WHERE id = ?", 0],
+    regenerer: ["UPDATE prospects SET demo_code = ?, demo_active = 1, coupure_le = NULL WHERE id = ?", code()],
+    activer: ["UPDATE prospects SET demo_active = ?, coupure_le = NULL WHERE id = ?", 1],
+    desactiver: ["UPDATE prospects SET demo_active = ?, coupure_le = NULL WHERE id = ?", 0],
   };
   if (!Object.hasOwn(ordres, d.action)) return erreur(400, "Action inconnue.");
   const [sql, valeur] = ordres[d.action];
@@ -190,7 +192,7 @@ async function enregistrerReglages(base, d) {
   return reponse(200, await contexte(base));
 }
 const contexte = async (base) => ({
-  jour: jourParis(Date.now()), reglages: await reglages(base), envoyes: await envoyesAujourdhui(base),
+  jour: jourParis(Date.now()), coupure: jourPlus(jourParis(Date.now()), DELAI_COUPURE), reglages: await reglages(base), envoyes: await envoyesAujourdhui(base),
   statuts: STATUTS, services: SERVICES, activites: ACTIVITES, sources: SOURCES,
 });
 

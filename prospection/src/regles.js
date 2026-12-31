@@ -36,6 +36,9 @@ export const REGLAGES = {
   relances_max: "2",
   modele_b: "",
   modele_vu: "{bonjour}, qu'est-ce que vous avez pensé du site que je vous ai préparé ?",
+  modele_dernier: `{bonjour}, je reviens vers vous une dernière fois au sujet du site préparé pour {entreprise}.
+
+Je garde la démo en ligne jusqu'au {jour}, ensuite je la retire. Si vous voulez la garder ou changer quelque chose, répondez-moi simplement ici.`,
   modele_relance: `{bonjour}, je reviens vers vous au sujet de la démo de site préparée pour {entreprise} :
 {lien}
 
