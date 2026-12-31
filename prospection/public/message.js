@@ -13,12 +13,16 @@ export function ecrire(modele, p) {
     .replace(/^\p{Ll}/gmu, (c, i, t) => (t.startsWith("http", i) ? c : c.toUpperCase()));
 }
 
+// Un email de prospection doit toujours permettre de refuser simplement (CNIL).
+export const avecRefus = (t) => (/répondez (simplement )?(« )?non/i.test(t) ? t : t.trimEnd() + "\n\nSi ce n'est pas pour vous, répondez simplement non et je ne vous écrirai plus.");
+
 export function liensEnvoi(p, texte) {
-  const t = encodeURIComponent(texte);
+  const t = encodeURIComponent(texte), sujet = encodeURIComponent("Une démo de site pour " + p.entreprise), corps = encodeURIComponent(avecRefus(texte));
   return {
     whatsapp: p.telephone && `https://wa.me/${p.telephone.slice(1)}?text=${t}`,
     sms: p.telephone && `sms:${p.telephone}?&body=${t}`,
-    email: p.email && `mailto:${encodeURIComponent(p.email).replace("%40", "@")}?subject=${encodeURIComponent("Une démo de site pour " + p.entreprise)}&body=${t}`,
+    email: p.email && `mailto:${encodeURIComponent(p.email).replace("%40", "@")}?subject=${sujet}&body=${corps}`,
+    gmail: p.email && `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.email)}&su=${sujet}&body=${corps}`, // sur ordinateur
   };
 }
 
@@ -31,17 +35,28 @@ export const insiste = (p) => etape(p) === "relance" && p.relances > 0 && p.visi
 // Un prospect garde toujours le même message, A ou B. Sans message B, tout le monde reçoit A.
 export const variante = (p, r) => p.variante || (p.site ? "S" : r.modele_b && parseInt(p.id[0], 16) % 2 ? "B" : "A");
 
+// En France, seuls les 06 et 07 sont des mobiles.
+export const estFixe = (tel) => /^\+33[1-589]/.test(tel);
+// Pas de portable : l'email est le seul moyen d'écrire.
+export const parEmail = (p) => !!p.email && (!p.telephone || estFixe(p.telephone));
+/* Toutes les relances sont restées sans réponse depuis 4 jours : un essai par email, un seul.
+   Jamais après un message qui annonçait être le dernier. */
+export const essaiEmail = (p, jour, jourDe, relancesMax) => !!p.email && !parEmail(p) && !p.email_le && etape(p) === "relance" && p.relances >= relancesMax
+  && !!p.demo_active && !p.coupure_le && !insiste(p) && Date.parse(jour) - Date.parse(jourDe(p.dernier_message)) >= 4 * 864e5;
+
 /* Ce qu'il y a à faire aujourd'hui, un prospect n'apparaissant que dans un seul groupe. « jour » : 2026-12-29. */
 export function aFaire(prospects, jour, jourDe, relancesMax) {
-  const g = { couper: [], vus: [], relances: [], envoyer: [], verifier: [] };
+  const g = { couper: [], vus: [], relances: [], envoyer: [], emails: [], verifier: [] };
   for (const p of prospects) {
     const attend = etape(p) === "relance", ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === jour;
     if (attend && p.demo_active && p.coupure_le && p.coupure_le < jour) g.couper.push(p);
     else if (attend && p.demo_active !== 0 && p.derniere_visite > p.dernier_message) g.vus.push(p);
     else if (p.relance_le && p.relance_le <= jour && !ecritAujourdhui && !(attend && p.relances >= relancesMax)) g.relances.push(p);
-    else if (["nouveau", "demo_generee", "message_a_envoyer"].includes(p.statut) && !p.message_envoye_le && (p.telephone || p.email)) g.envoyer.push(p);
+    else if (["nouveau", "demo_generee", "message_a_envoyer"].includes(p.statut) && !p.message_envoye_le && (p.telephone || p.email)) (parEmail(p) ? g.emails : g.envoyer).push(p);
+    else if (essaiEmail(p, jour, jourDe, relancesMax)) g.emails.push(p);
     else if (p.statut === "a_verifier") g.verifier.push(p);
   }
+  g.emails.sort((a, b) => !!a.message_envoye_le - !!b.message_envoye_le); // les premiers contacts d'abord
   g.relances.sort((a, b) => a.relance_le.localeCompare(b.relance_le));
   return g;
 }
@@ -78,6 +93,4 @@ export function bilan(faits, jour) {
   };
 }
 
-// En France, seuls les 06 et 07 sont des mobiles.
-export const estFixe = (tel) => /^\+33[1-589]/.test(tel);
 export const lisible = (tel) => (/^\+33\d{9}$/.test(tel) ? ("0" + tel.slice(3)).replace(/(\d\d)(?=\d)/g, "$1 ") : tel);

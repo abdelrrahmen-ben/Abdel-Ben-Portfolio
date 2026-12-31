@@ -4,7 +4,7 @@ import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonN
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -33,14 +33,15 @@ test("message : rien d'inventé, aucune accolade, liens complets", () => {
   assert.match(t, /En cherchant Dupont & Fils, je n'ai pas trouvé/);
   for (const [activite, ville, debut] of [["Plombier", "Lyon", "Plombier à Lyon : c'est"], ["Plombier chauffagiste", "Les Ulis", "Plombier chauffagiste aux Ulis :"], ["Plombier", "Le Mans", "Plombier au Mans :"], ["Plombier", "", "Plombier : c'est"]])
     assert.ok(ecrire(REGLAGES.modele_site, { ...p, activite, ville }).includes("\n\n" + debut), debut);
-  for (const m of [REGLAGES.modele, REGLAGES.modele_site, REGLAGES.modele_relance]) for (const f of [p, { lien: p.lien }]) {
+  for (const m of [REGLAGES.modele, REGLAGES.modele_site, REGLAGES.modele_relance, REGLAGES.modele_email]) for (const f of [p, { lien: p.lien }]) {
     const x = ecrire(m, f);
     assert.doesNotMatch(x, /[{}]|undefined|null| {2}/); assert.ok(x.includes("\n" + p.lien));
   }
   const l = liensEnvoi(p, t);
   assert.equal(new URL(l.whatsapp).searchParams.get("text"), t);
   assert.equal(decodeURIComponent(l.sms.split("&body=")[1]), t);
-  assert.equal(new URL(l.email).searchParams.get("body"), t);
+  for (const [url, cle] of [[l.email, "body"], [l.gmail, "body"]]) assert.equal(new URL(url).searchParams.get(cle), t + "\n\nSi ce n'est pas pour vous, répondez simplement non et je ne vous écrirai plus.");
+  assert.equal(new URL(l.gmail).searchParams.get("to"), "a@b.fr");
 });
 test("jour de Paris et export", () => {
   assert.equal(jourParis("2026-12-24T23:30:00Z"), "2026-12-25");
@@ -80,11 +81,12 @@ test("métier : seulement des plombiers, services prouvés", () => {
   assert.equal(metier("PLOMBERIE LUC").activite, "Plombier");
   assert.ok(verifier({ services: [] }).erreurs.services);
 });
-test("certifiés : téléphone exigé, portable d'abord, site déclaré gardé", () => {
+test("certifiés : téléphone ou email exigé, portable d'abord, site déclaré gardé", () => {
   const l = { siret: "12345678901234", nom_entreprise: "SANTOS PLOMBERIE", adresse: "1 RUE DU PUITS", code_postal: "91700", commune: "SAINTE-GENEVIEVE-DES-BOIS", telephone: "01 60 00 00 00 / 06 39 98 12 34", email: "a@orange.fr", site_internet: "https://www.qualit-enr.org/entreprises/x" };
   assert.deepEqual(certifiee(l), { siret: l.siret, entreprise: "Santos Plomberie", ville: "Sainte-Genevieve-des-Bois", cp: "91700", adresse: "1 Rue du Puits", telephone: "06 39 98 12 34", email: "a@orange.fr", portable: true, siteProbable: false, declare: "" });
   assert.equal(certifiee({ ...l, site_internet: "http://www.santos.fr/accueil" }).declare, "www.santos.fr");
-  assert.equal(certifiee({ ...l, telephone: "" }), null);
+  assert.equal(certifiee({ ...l, telephone: "", email: "" }), null);
+  assert.deepEqual([certifiee({ ...l, telephone: "" })].map((x) => [x.telephone, x.portable, x.email]), [["", false, "a@orange.fr"]]);
   assert.equal(certifiee({ ...l, email: "contact@santos.fr", telephone: "0639981234" }).siteProbable, true);
   assert.equal(certifiee({ ...l, email: "illisible" }).email, "");
 });
@@ -110,7 +112,7 @@ test("à faire aujourd'hui : chaque prospect dans un seul groupe, le bon", () =>
     fini: p({ relance_le: "2026-12-29", relances: 2 }), averif: p({ statut: "a_verifier", message_envoye_le: null, dernier_message: null }), non: p({ statut: "ne_plus" }), parle: p({ statut: "discussion", relance_le: "2026-12-29" }),
   };
   const g = aFaire(Object.values(l), "2026-12-29", jourParis, 2);
-  assert.deepEqual(g, { couper: [], vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], verifier: [l.averif] });
+  assert.deepEqual(g, { couper: [], vus: [l.vu], relances: [l.tard, l.due, l.parle], envoyer: [l.neuf], emails: [], verifier: [l.averif] });
   assert.deepEqual([l.neuf, l.due, l.parle].map(etape), ["premier", "relance", "libre"]);
 });
 test("portable lu sur un site", () => {
@@ -197,6 +199,9 @@ test("recherche automatique : dans le doute, écarté", () => {
   assert.ok(!juger(f, { domaine: "a.fr", sur: true, vieux: false }).ok);
   assert.ok(juger(f, { domaine: "a.fr", sur: true, vieux: true }).ok);
   assert.ok(!juger({ ...f, portable: false }, null).ok);
+  const mail = { ...f, portable: false, telephone: "", email: "a@orange.fr" };
+  assert.ok(!juger(mail, null).ok && juger(mail, null, true).ok && !juger({ ...mail, email: "" }, null, true).ok && !juger(mail, { domaine: "a.fr", sur: true, vieux: false }, true).ok);
+  assert.deepEqual(verifier(preparer(mail, null, "", "27/12/2026"), true).erreurs, {}); assert.match(preparer(mail, null, "", "x").notes, /Pas de portable connu/);
   const fixe = { ...f, portable: false, telephone: "01 60 00 00 00" }, site = { domaine: "a.fr", sur: true, vieux: true, portable: "06 39 98 12 35" };
   assert.ok(juger(fixe, site).ok);
   const { champs, erreurs } = verifier(preparer(fixe, site, juger(fixe, site).raison, "27/12/2026"), true);
@@ -239,4 +244,15 @@ test("dernier message : 3 visites, une relance, pas de réponse ; lien à couper
   assert.deepEqual(range({ coupure_le: "2027-01-04", statut: "discussion" }, "2027-01-05"), []);
   assert.deepEqual(range({ demo_active: 0 }, "2027-01-05"), []);
   assert.equal(suivi([{ ...p, demo_active: 0 }], 2).silence.length, 1);
+});
+
+test("par email : sans portable tout de suite, sans réponse une seule fois et 4 jours après", () => {
+  const p = { id: "a", email: "a@b.fr", telephone: "+33612345678", statut: "message_envoye", message_envoye_le: "2026-12-20", relances: 2, visites: 0, demo_active: 1, coupure_le: null, email_le: null, dernier_message: "2026-12-26" };
+  const essai = (x, jour = "2026-12-30") => essaiEmail({ ...p, ...x }, jour, (d) => d, 2);
+  assert.ok(essai({}) && !essai({}, "2026-12-29"));
+  for (const x of [{ email: "" }, { email_le: "2026-12-26" }, { relances: 1 }, { statut: "ne_plus" }, { statut: "discussion" }, { demo_active: 0 }, { coupure_le: "2027-01-04" }, { visites: 3 }]) assert.ok(!essai(x), JSON.stringify(x));
+  assert.deepEqual([{ telephone: "" }, { telephone: "+33160000000" }, {}, { telephone: "", email: "" }].map((x) => parEmail({ ...p, ...x })), [true, true, false, false]);
+  const neuf = { ...p, id: "b", telephone: "", statut: "demo_generee", message_envoye_le: null, dernier_message: null, relances: 0 }, g = aFaire([p, neuf], "2026-12-30", (d) => d, 2);
+  assert.deepEqual([g.emails.map((x) => x.id), g.envoyer], [["b", "a"], []]);
+  assert.equal(avecRefus(avecRefus("x")), avecRefus("x")); assert.equal(avecRefus(REGLAGES.modele_relance), REGLAGES.modele_relance);
 });

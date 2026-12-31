@@ -8,12 +8,12 @@ const SITES = 7;                 // sites que Claude regarde, au plus, par reche
 const ENSEMBLE = 4;              // plombiers vérifiés en même temps
 
 /* Le verdict : { ok, raison }. Dans le doute, on écarte. */
-export function juger(f, site) {
+export function juger(f, site, email) { // email : on cherche ceux qui n'ont pas de portable
   if (site === undefined) return { ok: false, raison: "vérification impossible", passager: true };
-  const avoir = !!site && (f.portable || !!site.portable); // Claude peut trancher en regardant le site
+  const joignable = f.portable || !!site?.portable || (!!email && !!f.email), avoir = !!site && joignable; // Claude peut trancher en regardant le site
   if (site && !site.sur) return { ok: false, avoir, raison: `a peut-être un site : ${site.domaine}` };
   if (site && !site.vieux) return { ok: false, avoir, raison: `a déjà un site : ${site.domaine}` };
-  if (!f.portable && !site?.portable) return { ok: false, raison: "pas de portable" };
+  if (!joignable) return { ok: false, raison: "pas de portable" };
   return { ok: true, raison: site ? "Son site n'est pas adapté au téléphone." : "Aucun site trouvé, ni dans la liste officielle des .fr ni sur le web." };
 }
 
@@ -21,18 +21,18 @@ export function preparer(f, site, raison, jour) {
   const lu = !f.portable && site?.portable;
   const { siret, entreprise, ville, cp, adresse, email, prenom, nom, activite, services } = f;
   return { siret, entreprise, ville, cp, adresse, email, prenom, nom, activite, services, telephone: lu || f.telephone, site: site?.domaine || "", site_sur: !!site?.sur, enseigne: commercial(f), site_verifie: true, source: "Liste officielle des artisans RGE",
-    notes: `Vérifié le ${jour} : entreprise ouverte au registre, sans faillite connue. ${raison} Portable ${lu ? "lu sur son site" : "de la liste officielle"}.` };
+    notes: `Vérifié le ${jour} : entreprise ouverte au registre, sans faillite connue. ${raison} ${lu ? "Portable lu sur son site." : f.portable ? "Portable de la liste officielle." : "Pas de portable connu : email de la liste officielle."}` };
 }
 
 /* ville : point de départ. voulus : combien en trouver. api : demandes au serveur. connus : numéros déjà écartés un autre jour.
    avance({ verifies, trouves, rayon, nom }), ecarte(f, raison, passager), arret() : vrai pour s'arrêter. Renvoie { trouves, lieu, epuise }. */
-export async function selectionner({ ville, voulus, api, claude, connus, avance, ajoute, ecarte, arret, jour }) {
+export async function selectionner({ ville, voulus, email, api, claude, connus, avance, ajoute, ecarte, arret, jour }) {
   const { centre } = await localiser({ ville }), vus = new Set(connus);
   const finalistes = [], bloques = []; // pour Claude : à vérifier, et ceux que le moteur web n'a pas pu contrôler
   let trouves = 0, verifies = 0, encours = 0, sites = 0;
   for (const rayon of RAYONS) {
     avance({ verifies, trouves, rayon, lieu: centre.nom });
-    const neuves = (await certifies(centre, rayon)).filter((f) => !vus.has(f.siret));
+    const neuves = (await certifies(centre, rayon)).filter((f) => !vus.has(f.siret) && (email ? !f.portable && f.email : f.telephone));
     neuves.forEach((f) => vus.add(f.siret));
     const file = [];
     for (let i = 0; i < neuves.length; i += 25) {
@@ -46,7 +46,7 @@ export async function selectionner({ ville, voulus, api, claude, connus, avance,
         encours++;
         try {
           avance({ verifies, trouves, rayon, lieu: centre.nom, nom: f.entreprise });
-          const site = await siteDe(f, f.portable), v = juger(f, site);
+          const site = await siteDe(f, f.portable || email), v = juger(f, site, email);
           if (claude && (v.ok || v.avoir)) {
             // Pas plus de SITES sites à juger, sinon il ne reste plus de place pour ceux qui n'en ont pas.
             if (!site || sites < SITES) { sites += !!site; finalistes.push(preparer(f, site, v.raison, jour)); trouves++; }
@@ -55,7 +55,7 @@ export async function selectionner({ ville, voulus, api, claude, connus, avance,
           else ecarte(f, v.raison, v.passager);
           verifies++;
         } catch (e) {
-          if (e.arret) bloques.push(...[f, ...file].filter((x) => x.portable).map((x) => preparer(x, null, "", jour)));
+          if (e.arret) bloques.push(...[f, ...file].filter((x) => x.portable || email).map((x) => preparer(x, null, "", jour)));
           file.length = 0;
           throw e;
         } finally { encours--; } // une panne arrête aussi les autres contrôles

@@ -1,4 +1,4 @@
-import { aFaire, bilan, ecrire, estFixe, etape, insiste, liensEnvoi, lisible, suivi, variante } from "./message.js";
+import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, lisible, parEmail, suivi, variante } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -57,13 +57,14 @@ const lignePrete = (p) => el("li", {}, el("a", { href: "#/p/" + p.id },
   el("span", { className: "doux" }, [p.prenom, p.ville].filter(Boolean).join(" · ")),
   el("span", { className: "statut" }, p.site ? "Site à améliorer" : "Sans site")));
 
+const ligne = (detail) => (p) => el("li", {}, el("a", { href: "#/p/" + p.id }, el("span", { className: "fiche-nom" }, p.entreprise), el("span", { className: "doux" }, p.ville), el("span", { className: "doux visite" }, detail(p))));
+const ligneEmail = ligne((p) => (p.message_envoye_le ? "Pas répondu sur son portable" : p.site ? "Site à améliorer" : "Sans site"));
 const groupe = (titre, liste, ligne, aide) => {
   if (!liste.length) return null;
   const ul = el("ul", { className: "fiches" }, liste.slice(0, 3).map(ligne));
   return el("section", { className: "groupe" }, el("h2", {}, titre, el("span", { className: "nombre" }, String(liste.length))), aide && el("p", { className: "doux" }, aide), ul,
     liste.length > 3 && el("button", { type: "button", className: "bouton", onclick: (e) => { ul.replaceChildren(...liste.map(ligne)); e.currentTarget.remove(); } }, `Voir les ${liste.length}`));
 };
-const ligne = (detail) => (p) => el("li", {}, el("a", { href: "#/p/" + p.id }, el("span", { className: "fiche-nom" }, p.entreprise), el("span", { className: "doux" }, p.ville), el("span", { className: "doux visite" }, detail(p))));
 
 async function accueil() {
   const n = ++rendu;
@@ -83,6 +84,7 @@ async function accueil() {
     groupe("Ont vu leur démo", faire.vus, ligne((p) => "Vu le " + quand(p.derniere_visite)), "C'est le bon moment pour leur demander ce qu'ils en pensent."),
     groupe("À relancer", faire.relances, ligne((p) => (p.relance_le < ctx.jour ? "Prévu " + enLettres(p.relance_le) : "Aujourd'hui"))),
     groupe("Clients prêts", pret, lignePrete),
+    groupe("À contacter par email", faire.emails, ligneEmail, "Sans portable, ou sans réponse malgré les relances."),
     groupe("À vérifier", faire.verifier, ligne((p) => lisible(p.telephone) || "Sans téléphone")),
   ].filter(Boolean));
 }
@@ -286,7 +288,7 @@ async function suivreClaude(zone, vu) {
 }
 // Fin d'une recherche : confie les finalistes à Claude, ou prépare la demande si l'outil n'y arrive pas. Renvoie la phrase à afficher.
 async function confier({ finalistes, bloques = [], epuise, lieu }, ville, panne) {
-  const manque = panne ? bloques.length + finalistes.length < VOULUS : !!epuise && finalistes.length < VOULUS;
+  const manque = memoire("canal") === "email" ? false : panne ? bloques.length + finalistes.length < VOULUS : !!epuise && finalistes.length < VOULUS;
   if (panne || manque) memoire("demande", { ville, chercher: manque, raison: panne ? `La recherche est bloquée : ${panne}` : `Il ne reste plus assez de nouveaux plombiers dans la liste officielle autour de ${lieu}.` });
   const fiches = [...finalistes, ...bloques];
   if (fiches.length) await demander({ fiches, ville, attendre: !!panne });
@@ -294,7 +296,8 @@ async function confier({ finalistes, bloques = [], epuise, lieu }, ville, panne)
 }
 
 async function lancer(ville) {
-  const ecartes = Object.fromEntries(Object.entries(memoire("ecartes") || {}).filter(([, le]) => Date.now() - le < DUREE));
+  const email = memoire("canal") === "email", cle = email ? "ecartesEmail" : "ecartes"; // écarté faute de portable ne veut pas dire écarté par email
+  const ecartes = Object.fromEntries(Object.entries(memoire(cle) || {}).filter(([, le]) => Date.now() - le < DUREE));
   memoire("ville", ville);
   Object.assign(chasse, { encours: true, stop: false });
   chasse.ecartes.replaceChildren();
@@ -309,12 +312,12 @@ async function lancer(ville) {
   const claude = !!ctx.claude;
   try {
     const r = await selectionner({
-      ville, voulus: VOULUS, api, claude, connus: Object.keys(ecartes), arret: () => chasse.stop, jour: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(new Date()),
+      ville, voulus: VOULUS, email, api, claude, connus: Object.keys(ecartes), arret: () => chasse.stop, jour: new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris" }).format(new Date()),
       avance: (a) => { etat.textContent = `${pluriel(a.trouves, "client")} ${claude ? "à vérifier" : a.trouves > 1 ? "prêts" : "prêt"} sur ${VOULUS}`; barre.value = a.trouves; detail.textContent = a.nom ? `Je vérifie ${a.nom}. ${pluriel(a.verifies, "plombier")} ${a.verifies > 1 ? "contrôlés" : "contrôlé"}, à ${a.rayon} km au plus.` : `Je lis les listes officielles, à ${a.rayon} km autour de ${a.lieu}…`; },
       ajoute: () => { barre.value = ++trouves; if (vueActive() === "chercher") montrerPrets().catch(() => {}); },
       ecarte: (f, raison, passager) => {
         if (!passager) ecartes[f.siret] = Date.now();
-        memoire("ecartes", ecartes);
+        memoire(cle, ecartes);
         chasse.ecartes.append(el("li", {}, el("a", { href: lienCarte(f), target: "_blank", rel: "noopener noreferrer" }, f.entreprise), el("span", { className: "doux" }, raison)));
         details.hidden = false;
         titre.textContent = `${pluriel(chasse.ecartes.children.length, "plombier")} ${chasse.ecartes.children.length > 1 ? "écartés" : "écarté"}, et pourquoi`;
@@ -340,22 +343,25 @@ async function montrerPrets() {
   const zone = zonePrets;
   const [prospects, c] = await Promise.all([api("prospects"), api("contexte")]);
   ctx = c;
-  const attente = prets(prospects);
-  zone.replaceChildren(el("h2", {}, "Clients prêts", el("span", { className: "nombre" }, String(attente.length))),
-    attente.length ? el("ul", { className: "fiches" }, attente.map(lignePrete)) : el("p", { className: "vide" }, "Les clients trouvés apparaîtront ici, avec leur message prêt."));
+  const email = memoire("canal") === "email", attente = email ? trier(prospects).emails : prets(prospects);
+  zone.replaceChildren(el("h2", {}, email ? "À contacter par email" : "Clients prêts", el("span", { className: "nombre" }, String(attente.length))),
+    email && el("p", { className: "doux" }, "Ceux qui n'ont pas de portable, puis ceux qui n'ont pas répondu 4 jours après leur dernière relance."),
+    attente.length ? el("ul", { className: "fiches" }, attente.map(email ? ligneEmail : lignePrete)) : el("p", { className: "vide" }, "Les clients trouvés apparaîtront ici, avec leur message prêt."));
 }
 async function chercher() {
-  const n = ++rendu, zone = el("section", { className: "groupe" });
+  const n = ++rendu, zone = el("section", { className: "groupe" }), email = memoire("canal") === "email";
   zonePrets = zone;
   const claude = el("section", { className: "carte-jour", hidden: true });
   await Promise.all([montrerPrets(), suivreClaude(claude)]);
   if (n !== rendu) return;
   const ville = el("input", { name: "ville", value: memoire("ville") || "Sainte-Geneviève-des-Bois", required: true, autocomplete: "off", enterKeyHint: "search" });
-  const form = el("form", { className: "lancer", noValidate: true, onsubmit: (e) => { e.preventDefault(); if (chasse.encours) return; form.hidden = true; lancer(ville.value.trim()); } },
+  const form = el("form", { className: "lancer", noValidate: true, onsubmit: (e) => { e.preventDefault(); if (chasse.encours) return; form.hidden = bascule.hidden = true; lancer(ville.value.trim()); } },
     el("label", {}, "Autour de", ville), el("button", { className: "bouton plein large", type: "submit" }, `Rechercher ${VOULUS} clients`),
-    el("p", { className: "doux" }, "L'outil vérifie que chacun est ouvert, sans faillite connue, joignable sur un portable, et sans site ou avec un site dépassé.", ctx.claude && " Claude regarde ensuite chacun d'eux et dit oui ou non."));
+    el("p", { className: "doux" }, `L'outil vérifie que chacun est ouvert, sans faillite connue, ${email ? "avec un email mais sans portable" : "joignable sur un portable"}, et sans site ou avec un site dépassé.`, ctx.claude && " Claude regarde ensuite chacun d'eux et dit oui ou non."));
   form.hidden = chasse.encours;
-  page.replaceChildren(el("h1", {}, "Rechercher"), el("div", { className: "carte-jour" }, form, chasse.zone), claude, zone);
+  const bascule = el("div", { className: "bascule", role: "group", ariaLabel: "Contacter par", hidden: chasse.encours }, [["", "Par WhatsApp"], ["email", "Par email"]].map(([v, t]) =>
+    el("button", { type: "button", "aria-pressed": String((memoire("canal") || "") === v), onclick: () => { if (chasse.encours) return; memoire("canal", v); chercher(); } }, t)));
+  page.replaceChildren(el("h1", {}, "Rechercher"), el("div", { className: "carte-jour" }, bascule, form, chasse.zone), claude, zone);
 }
 
 /* ---------- Fiche ---------- */
@@ -398,28 +404,31 @@ function afficherFiche(p, texteSaisi) {
 
   /* Message */
   const quoi = etape(p), lettre = variante(p, ctx.reglages), dernier = insiste(p), annonce = quoi === "relance" && p.demo_active && p.coupure_le;
-  const modeleRelance = dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
-  const modele = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) });
+  const essai = essaiEmail(p, ctx.jour, jourDe, Number(ctx.reglages.relances_max)), mail = parEmail(p) || essai; // l'email passe devant WhatsApp
+  const modeleRelance = essai ? "modele_email" : dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
+  const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), modele = mail && brut ? avecRefus(brut) : brut;
   const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
   const epuise = p.relances >= Number(ctx.reglages.relances_max);
   // Un conseil, jamais un blocage : c'est vous qui décidez quand relancer.
   const conseil = quoi !== "relance" ? ""
     : annonce ? (p.coupure_le < ctx.jour ? `Vous aviez annoncé sa démo en ligne jusqu'au ${enLettres(p.coupure_le)}. Vous pouvez couper le lien.` : `Dernier message envoyé : sa démo reste en ligne jusqu'au ${enLettres(p.coupure_le)}. Le CRM vous rappellera de couper le lien.`)
     : dernier ? `${p.visites} visites et pas de réponse. Le mieux est de l'appeler. Sinon, voici un dernier message, à envoyer avant de couper le lien.`
+    : essai ? "Pas de réponse malgré les relances. Vous pouvez essayer une seule fois par email."
     : p.demo_active && p.derniere_visite > p.dernier_message ? "Il a regardé sa démo : c'est le bon moment pour lui écrire."
     : epuise ? "Toutes les relances prévues sont faites : il est rangé dans Suivi, « Pas répondu »."
       : ecritAujourdhui ? "Vous lui avez déjà écrit aujourd'hui."
         : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}.` : "";
-  let dernierCanal = p.telephone ? "whatsapp" : "email";
-  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier ? 4 : 11, value: texteSaisi ?? modele });
+  let dernierCanal = p.telephone && !mail ? "whatsapp" : "email";
+  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail ? 4 : 11, value: texteSaisi ?? modele });
   const confirmer = el("div", { className: "confirmer", hidden: true });
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
     return el("button", {
-      type: "button", className: canal === "whatsapp" ? "bouton plein large" : "bouton", disabled: !possible, title: possible ? "" : manque,
+      type: "button", className: canal === (mail ? "email" : "whatsapp") ? "bouton plein large" : "bouton", disabled: !possible, title: possible ? "" : manque,
       onclick: () => {
-        const url = liensEnvoi(p, zone.value)[canal];
-        canal === "whatsapp" ? window.open(url, "_blank", "noopener") : (location.href = url);
+        const gmail = canal === "email" && matchMedia("(pointer: fine)").matches; // ordinateur : Gmail sur le web ; téléphone : l'app d'email
+        const url = liensEnvoi(p, zone.value)[gmail ? "gmail" : canal];
+        canal === "whatsapp" || gmail ? window.open(url, "_blank", "noopener") : (location.href = url);
         dernierCanal = canal;
         if (quoi !== "premier") return; // le bouton « Personne recontactée » est déjà affiché
         confirmer.replaceChildren(el("p", {}, "Le message est-il parti ?"),
@@ -438,8 +447,8 @@ function afficherFiche(p, texteSaisi) {
       el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : annonce ? "Votre message" : dernier ? "Dernier message" : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
-      estFixe(p.telephone) && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
-      el("div", { className: "actions" }, envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email"),
+      estFixe(p.telephone) && !mail && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
+      el("div", { className: "actions" }, mail ? envoi("email", "Ouvrir l'email") : [envoi("whatsapp", "Ouvrir dans WhatsApp", "Pas de téléphone"), envoi("sms", "SMS", "Pas de téléphone"), envoi("email", "Email", "Pas d'email")],
         el("button", { type: "button", className: "bouton", onclick: action(() => copier(zone.value, "Message copié")) }, "Copier le message")),
       quoi === "premier" ? confirmer : el("button", { type: "button", className: "bouton large", onclick: action(() => maj("/envoye", "POST", { canal: dernierCanal, variante: lettre, dernier: dernier && zone.value.includes(enLettres(ctx.coupure)) }, "Recontact enregistré")) }, "Personne recontactée"),
       (dernier || annonce) && el("button", { type: "button", className: "bouton danger large", onclick: action(async () => { if (confirm(`Couper le lien de ${p.entreprise} ? La personne verra la démo générale, sans son nom. Vous pourrez réactiver le lien.`)) await maj("/lien", "POST", { action: "desactiver" }, "Lien coupé"); }) }, "Couper le lien")];
@@ -478,7 +487,7 @@ function afficherFiche(p, texteSaisi) {
 
   /* Après l'envoi : le client suivant, sans repasser par la liste */
   const suivant = !fini && ecritAujourdhui && el("button", { type: "button", className: "bouton plein large", onclick: action(async () => {
-    const [prochain] = prets(await api("prospects"));
+    const tous = await api("prospects"), [prochain] = p.email_le && p.email_le === p.dernier_message ? trier(tous).emails : prets(tous);
     location.hash = prochain ? "#/p/" + prochain.id : "#/chercher";
   }) }, "Client suivant");
 
@@ -490,7 +499,7 @@ function afficherFiche(p, texteSaisi) {
     el("h1", {}, p.entreprise),
     el("p", { className: "doux" }, [`${p.prenom} ${p.nom}`.trim(), p.activite, p.ville, lisible(p.telephone).replaceAll(" ", "\u00a0")].filter(Boolean).join(" · ")),
     el("div", { className: "actions contacts" }, p.telephone && el("a", { className: "bouton", href: "tel:" + p.telephone }, "Appeler"),
-      p.telephone && p.message_envoye_le && !arret && el("a", { className: "bouton", href: `https://wa.me/${p.telephone.slice(1)}`, target: "_blank", rel: "noopener noreferrer" }, "Conversation WhatsApp"),
+      p.telephone && p.message_envoye_le && !arret && !parEmail(p) && el("a", { className: "bouton", href: `https://wa.me/${p.telephone.slice(1)}`, target: "_blank", rel: "noopener noreferrer" }, "Conversation WhatsApp"),
       !aVerifier && el("a", { className: "bouton", href: lienCarte(p), target: "_blank", rel: "noopener noreferrer" }, "Google Maps"),
       p.site && el("a", { className: "bouton", href: `http://${p.site}/`, target: "_blank", rel: "noopener noreferrer" }, "Son site")),
     verification,

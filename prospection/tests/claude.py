@@ -36,6 +36,7 @@ trouve = lambda i: next((p for p in appel("api/prospects")[1] if p["siret"] == S
 nettoie()
 try:
     verifie("finaliste sans portable refusé", appel("api/claude", "POST", {"fiches": [f(0, telephone="0478000000")]})[0] == 400)
+    verifie("sans portable mais avec email : accepté", appel("api/claude", "POST", {"fiches": [f(3, telephone="", email="essai3@exemple.fr")], "ville": "Essai", "attendre": True})[0] == 200); sql("DELETE FROM candidats WHERE siret LIKE '9990000000%'")
     statut[0] = 429; s, d = appel("api/claude", "POST", {"fiches": [f(0), f(1, site="exemple.fr"), f(2)], "ville": "Essai"})
     verifie("abonnement à sa limite : expliqué, plombiers gardés", s == 502 and "limite" in d["erreur"] and appel("api/claude")[1]["restants"] == 3)
     statut[0] = 200; s, d = appel("api/claude", "POST", {"ville": "Essai"})

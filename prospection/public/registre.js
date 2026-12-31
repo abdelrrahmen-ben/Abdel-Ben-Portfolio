@@ -46,12 +46,13 @@ const MESSAGERIES = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|ora
 // Une adresse à son propre nom de domaine annonce presque toujours un site.
 export const emailPerso = (email) => !!email && !MESSAGERIES.test(email);
 
-/* Une ligne de la liste RGE → une fiche, ou null si elle n'a pas de téléphone. « declare » : le site qu'elle annonce elle-même. */
+/* Une ligne de la liste RGE → une fiche, ou null si elle n'a ni téléphone ni email. « declare » : le site qu'elle annonce elle-même. */
 export function certifiee(l) {
   const tels = (l.telephone || "").match(/(?:\+33|0)[\s.]*[1-9](?:[\s.-]*\d{2}){4}/g) || [];
-  const tel = tels.find((t) => /^(\+33|0)[\s.]*[67]/.test(t)) || tels[0]; // le portable d'abord : WhatsApp marche
-  if (!tel || !l.siret || !l.nom_entreprise || !l.commune) return null;
+  const tel = tels.find((t) => /^(\+33|0)[\s.]*[67]/.test(t)) || tels[0] || ""; // le portable d'abord : WhatsApp marche
+  if (!l.siret || !l.nom_entreprise || !l.commune) return null;
   const email = (l.email || "").trim(), valable = /^[^\s@<>"?&]+@[^\s@<>"?&]+\.[^\s@<>"?&]+$/.test(email);
+  if (!tel && !valable) return null;
   return {
     siret: l.siret, entreprise: casse(l.nom_entreprise, true).slice(0, 120), ville: casse(l.commune).slice(0, 80), cp: l.code_postal || "",
     adresse: casse(l.adresse || "").slice(0, 160), telephone: tel, email: valable ? email : "",
@@ -108,7 +109,7 @@ export async function localiser({ ville, code }) {
   return { centre, autres };
 }
 
-/* Plombiers certifiés, avec téléphone : tous d'un coup. D'abord ceux qui ont un portable et n'annoncent pas de site. */
+/* Plombiers certifiés, avec téléphone ou email : tous d'un coup. D'abord ceux qui ont un portable et n'annoncent pas de site. */
 export async function certifies(centre, rayon) {
   const parSiren = new Map(), domaines = new Map(), cps = new Set();
   let url = "https://data.ademe.fr/data-fair/api/v1/datasets/liste-des-entreprises-rge-2/lines?" + new URLSearchParams({
@@ -125,6 +126,8 @@ export async function certifies(centre, rayon) {
       else if (parSiren.get(s)) { // une entreprise a souvent plusieurs lignes : on garde le portable et le site de n'importe laquelle
         const g = parSiren.get(s);
         g.declare ||= f.declare;
+        if (!g.email && f.email) Object.assign(g, { email: f.email, siteProbable: f.siteProbable });
+        g.telephone ||= f.telephone;
         if (f.portable && !g.portable) Object.assign(g, { telephone: f.telephone, portable: true });
       }
       if (f) cps.add(f.cp);

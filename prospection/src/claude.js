@@ -27,7 +27,7 @@ export async function lancer(base, env, d, { code, empreinte, origine }) {
   if (!Array.isArray(fiches) || fiches.length > 30) return erreur(400, "Demande illisible.");
   for (const f of fiches) {
     const { champs, erreurs } = verifier(f && typeof f === "object" ? f : {}, true);
-    if (Object.keys(erreurs).length || !champs.siret || !/^\+33[67]/.test(champs.telephone || "")) return erreur(400, "Finaliste incomplet.");
+    if (Object.keys(erreurs).length || !champs.siret || !(/^\+33[67]/.test(champs.telephone || "") || champs.email)) return erreur(400, "Finaliste incomplet.");
   }
   if (fiches.length) await base.batch(fiches.map((f) => base.prepare("INSERT OR IGNORE INTO candidats (siret, entreprise, fiche, le) VALUES (?, ?, ?, ?)").bind(f.siret, f.entreprise, JSON.stringify(f), maintenant())));
   if (d.attendre) return Response.json(await suivi(base, env));

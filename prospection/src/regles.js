@@ -39,6 +39,14 @@ export const REGLAGES = {
   modele_dernier: `{bonjour}, je reviens vers vous une dernière fois au sujet du site préparé pour {entreprise}.
 
 Je garde la démo en ligne jusqu'au {jour}, ensuite je la retire. Si vous voulez la garder ou changer quelque chose, répondez-moi simplement ici.`,
+  modele_email: `{bonjour},
+
+Je vous ai envoyé un message au sujet d'un exemple de site préparé pour {entreprise}. Vous ne l'avez peut-être pas vu, le voici :
+{lien}
+
+Est-ce qu'il vous ressemble ? Votre avis m'intéresse.
+
+Abdel, créateur de sites pour artisans`,
   modele_relance: `{bonjour}, je reviens vers vous au sujet de la démo de site préparée pour {entreprise} :
 {lien}
 

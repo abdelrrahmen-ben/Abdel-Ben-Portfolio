@@ -27,7 +27,8 @@ const FICHE = `SELECT p.*,
   (SELECT COUNT(*) FROM evenements WHERE prospect_id = p.id AND type = 'visite') AS visites,
   (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type = 'visite') AS derniere_visite,
   (SELECT COUNT(*) FROM evenements WHERE prospect_id = p.id AND type = 'ouverture') AS ouvertures,
-  (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type IN ('message', 'relance')) AS dernier_message
+  (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type IN ('message', 'relance')) AS dernier_message,
+  (SELECT MAX(le) FROM evenements WHERE prospect_id = p.id AND type IN ('message', 'relance') AND detail = 'email') AS email_le
   FROM prospects p`;
 const presenter = ({ nom_norme, ville_norme, demo_code, services, ...p }) => ({
   ...p, lien: `${DEMO}/?prospect=${demo_code}`, services: services ? services.split(",") : Object.keys(SERVICES),
