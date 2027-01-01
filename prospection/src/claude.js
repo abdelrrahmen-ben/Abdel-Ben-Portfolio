@@ -5,6 +5,7 @@ import { verifier } from "./regles.js";
 
 const DUREE = 45 * 60e3;  // au-delà, Claude est considéré comme arrêté
 const PAR_LOT = 10;       // plombiers vérifiés par lancement, les plus récents d'abord : ménage l'abonnement
+const RELANCES = 40;      // messages écrits par passage : bien plus léger qu'une vérification
 const AJOUTS = 15;        // plombiers qu'il peut trouver lui-même par lancement
 const maintenant = () => new Date().toISOString();
 export const claudeActif = (env) => !!(env.CLAUDE_URL && env.CLAUDE_JETON);
@@ -40,7 +41,7 @@ export async function lancer(base, env, d, outils) {
 /* Passage automatique : les relances à écrire (identifiants), et les plombiers qui attendent encore une vérification. Rien à faire : rien n'est lancé. */
 export async function passage(base, env, ids, outils) {
   if (!claudeActif(env) || vivant(await dernierLot(base)) || (!ids.length && !(await enAttente(base)))) return null;
-  return demarrer(base, env, { relancer: ids.slice(0, PAR_LOT) }, outils);
+  return demarrer(base, env, { relancer: ids.slice(0, RELANCES) }, outils);
 }
 
 async function demarrer(base, env, { chercher, ville = "", relancer = [] }, { code, empreinte, origine }) {

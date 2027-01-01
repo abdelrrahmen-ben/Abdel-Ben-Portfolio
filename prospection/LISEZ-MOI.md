@@ -100,7 +100,7 @@ Les plombiers écartés sont retenus deux mois dans le navigateur, pour ne pas l
 
        npx -y wrangler@4 secret put CLAUDE_JETON --config wrangler.jsonc
 
-**Relances préparées par Claude.** Deux fois par jour (9 h et 15 h l'hiver), s'il y a quelqu'un à relancer, la même tâche écrit jusqu'à 10 messages personnalisés, visibles dans la fiche, et envoie une notification. Elle vérifie aussi 10 plombiers en attente. Rien n'est envoyé au prospect : c'est toujours vous.
+**Relances préparées par Claude.** Deux fois par jour (9 h et 15 h l'hiver), s'il y a quelqu'un à relancer, la même tâche écrit jusqu'à 40 messages personnalisés, visibles dans la fiche, et envoie une notification. Elle vérifie aussi 10 plombiers en attente. Rien n'est envoyé au prospect : c'est toujours vous.
 
 La consigne est dans `outils/consigne-claude.md` : la changer aussi dans la tâche. Test sans abonnement : `tests/claude.py`.
 
