@@ -9,8 +9,8 @@ const ENSEMBLE = 4;              // plombiers vérifiés en même temps
 
 /* Le verdict : { ok, raison }. Dans le doute, on écarte. */
 export function juger(f, site, email) { // email : on cherche ceux qui n'ont pas de portable
-  if (site === undefined) return { ok: false, raison: "vérification impossible", passager: true };
-  const joignable = f.portable || !!site?.portable || (!!email && !!f.email), avoir = !!site && joignable; // Claude peut trancher en regardant le site
+  const joignable = f.portable || !!site?.portable || (!!email && !!f.email), avoir = site !== null && joignable; // Claude peut trancher en regardant le site, ou en cherchant lui-même
+  if (site === undefined) return { ok: false, avoir, raison: joignable ? "vérification impossible" : "pas de portable", passager: true };
   if (site && !site.sur) return { ok: false, avoir, raison: `a peut-être un site : ${site.domaine}` };
   if (site && !site.vieux) return { ok: false, avoir, raison: `a déjà un site : ${site.domaine}` };
   if (!joignable) return { ok: false, raison: "pas de portable" };
@@ -28,11 +28,11 @@ export function preparer(f, site, raison, jour) {
    avance({ verifies, trouves, rayon, nom }), ecarte(f, raison, passager), arret() : vrai pour s'arrêter. Renvoie { trouves, lieu, epuise }. */
 export async function selectionner({ ville, voulus, email, api, claude, connus, avance, ajoute, ecarte, arret, jour }) {
   const { centre } = await localiser({ ville }), vus = new Set(connus);
-  const finalistes = [], bloques = []; // pour Claude : à vérifier, et ceux que le moteur web n'a pas pu contrôler
+  const finalistes = [], bloques = [], mails = []; // pour Claude : à vérifier, ceux que le moteur web n'a pas pu contrôler, et ceux qu'on ne peut joindre que par email
   let trouves = 0, verifies = 0, encours = 0, sites = 0;
   for (const rayon of RAYONS) {
     avance({ verifies, trouves, rayon, lieu: centre.nom });
-    const neuves = (await certifies(centre, rayon)).filter((f) => !vus.has(f.siret) && (email ? !f.portable && f.email : f.telephone));
+    const neuves = (await certifies(centre, rayon)).filter((f) => !vus.has(f.siret) && (email ? !f.portable && f.email : f.telephone || (claude && f.email)));
     neuves.forEach((f) => vus.add(f.siret));
     const file = [];
     for (let i = 0; i < neuves.length; i += 25) {
@@ -52,7 +52,10 @@ export async function selectionner({ ville, voulus, email, api, claude, connus, 
             if (!site || sites < SITES) { sites += !!site; finalistes.push(preparer(f, site, v.raison, jour)); trouves++; }
           } else if (v.ok) try { await api("prospects", "POST", preparer(f, site, v.raison, jour)); trouves++; ajoute(); }
           catch (e) { if (!e.erreur) throw e; ecarte(f, e.message, true); } // doublon ou refus de contact : on passe au suivant
-          else ecarte(f, v.raison, v.passager);
+          else if (claude && !email && !f.portable && f.email) {
+            mails.push(preparer(f, site, v.raison, jour));
+            ecarte(f, "pas de portable : gardé pour « Par email »", true);
+          } else ecarte(f, v.raison, v.passager);
           verifies++;
         } catch (e) {
           if (e.arret) bloques.push(...[f, ...file].filter((x) => x.portable || email).map((x) => preparer(x, null, "", jour)));
@@ -62,8 +65,8 @@ export async function selectionner({ ville, voulus, email, api, claude, connus, 
       }
     }));
     const panne = fins.find((x) => x.status === "rejected")?.reason;
-    if (panne) throw Object.assign(panne, { finalistes, bloques: bloques.slice(0, SITES * 2) });
-    if (arret() || trouves >= voulus) return { trouves, finalistes, lieu: centre.nom };
+    if (panne) throw Object.assign(panne, { finalistes, mails, bloques: bloques.slice(0, SITES * 2) });
+    if (arret() || trouves >= voulus) return { trouves, finalistes, mails, lieu: centre.nom };
   }
-  return { trouves, finalistes, lieu: centre.nom, epuise: true };
+  return { trouves, finalistes, mails, lieu: centre.nom, epuise: true };
 }

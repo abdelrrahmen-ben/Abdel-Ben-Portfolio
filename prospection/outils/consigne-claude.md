@@ -13,15 +13,16 @@ Tu reçois `plombiers` et `chercher`.
 ## 2. Vérifier chaque plombier de `plombiers`
 - `site` vide : fais une recherche web avec son nom, son enseigne et sa ville (deux au plus). Les annuaires, Facebook et PagesJaunes ne sont pas des sites à lui.
 - `site` rempli avec `site_sur` faux : ouvre-le et vérifie qu'il est à lui (même téléphone, même SIREN, ou même nom et même ville). S'il n'est pas à lui, fais comme si `site` était vide.
+- Un site qui ne s'ouvre pas n'est pas une raison de refuser. Réessaie une fois. Mort (erreur, adresse inexistante, domaine à vendre, « en construction », piraté) : il n'a pas de site. Bloqué (403, contrôle anti-robot) : regarde ce qu'une recherche web dit de lui, et réponds non seulement si tu as la preuve d'un site en service à lui.
 - S'il a un site : photographie la page d'accueil et regarde l'image. Un seul format suffit, celui du téléphone :
   `timeout 40 /usr/bin/google-chrome --headless=new --no-sandbox --hide-scrollbars --window-size=500,1000 --virtual-time-budget=6000 --screenshot=/tmp/s.png https://LE_SITE`
   Prends les photos de plusieurs sites dans la même commande pour aller vite.
 
 Réponds **oui** seulement si l'entreprise est bien un plombier, un artisan ou une petite société, et que :
-- elle n'a aucun site, ou un site mort ou « en construction » (alors `site` vide) ;
+- elle n'a aucun site, ou un site mort, piraté ou « en construction » (alors `site` vide) ;
 - ou son site est clairement à refaire : daté, illisible ou coupé sur téléphone, photos floues, textes d'exemple oubliés, aucun moyen visible d'appeler (alors `site` = son adresse).
 
-Réponds **non** si son site est correct et moderne, si c'est une grande entreprise ou une franchise, si ce n'est pas un plombier, si elle est fermée, ou si tu hésites.
+Réponds **non** si son site est correct et moderne, si c'est une grande entreprise ou une franchise, si ce n'est pas un plombier, si elle est fermée, ou si tu doutes encore après ces recherches. Dans `raison`, dis alors ce qui manque.
 
 Envoie chaque réponse dès que tu l'as :
 `curl -s -X POST -H "Cle: LA_CLE" -H "Content-Type: application/json" -d '{"siret":"...","verdict":"oui","site":"exemple.fr","raison":"..."}' https://crm.abdelben.fr/robot/verdict`

@@ -41,7 +41,7 @@ export function patron(dirigeants = []) {
 }
 
 const ANNUAIRES = /qualit-enr\.org|pagesjaunes\.fr|facebook\.com|instagram\.com/i; // ce n'est pas un site à elle
-const MESSAGERIES = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|orange|wanadoo|free|sfr|neuf|laposte|icloud|me|bbox|aol|numericable|club-internet|protonmail|gmx|cegetel|9online|aliceadsl|noos)\.[a-z.]+$/i;
+const MESSAGERIES = /@(gmail|googlemail|hotmail|outlook|live|msn|yahoo|ymail|orange|wanadoo|free|sfr|neuf|laposte|icloud|me|bbox|aol|numericable|club-internet|protonmail|gmx|cegetel|9online|aliceadsl|noos|mailfence|proton|pm|tutanota|mailo|zoho)\.[a-z.]+$/i;
 
 // Une adresse à son propre nom de domaine annonce presque toujours un site.
 export const emailPerso = (email) => !!email && !MESSAGERIES.test(email);

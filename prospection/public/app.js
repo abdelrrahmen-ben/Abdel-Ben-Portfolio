@@ -287,16 +287,18 @@ async function suivreClaude(zone, vu) {
   zone.hidden = !zone.childElementCount;
 }
 // Fin d'une recherche : confie les finalistes à Claude, ou prépare la demande si l'outil n'y arrive pas. Renvoie la phrase à afficher.
-async function confier({ finalistes, bloques = [], epuise, lieu }, ville, panne) {
+async function confier({ finalistes, bloques = [], mails = [], epuise, lieu }, ville, panne) {
   const manque = memoire("canal") === "email" ? false : panne ? bloques.length + finalistes.length < VOULUS : !!epuise && finalistes.length < VOULUS;
   if (panne || manque) memoire("demande", { ville, chercher: manque, raison: panne ? `La recherche est bloquée : ${panne}` : `Il ne reste plus assez de nouveaux plombiers dans la liste officielle autour de ${lieu}.` });
+  // D'abord ceux à contacter par email : Claude commence par les derniers reçus, donc par les portables. 30 fiches au plus par demande.
+  for (let i = 0; i < mails.length; i += 30) await demander({ fiches: mails.slice(i, i + 30), ville, attendre: true }).catch(() => {}); // sinon ils reviennent à la recherche suivante
   const fiches = [...finalistes, ...bloques];
   if (fiches.length) await demander({ fiches, ville, attendre: !!panne });
-  return panne ? "La recherche a du mal. Claude vous demande votre accord." : fiches.length ? "Claude les vérifie maintenant. Vous pouvez fermer la page." : "";
+  return panne ? "La recherche a du mal. Claude vous demande votre accord." : fiches.length ? "Claude les vérifie maintenant. Vous pouvez fermer la page." : mails.length ? `${pluriel(mails.length, "plombier")} sans portable à faire vérifier pour « Par email ».` : "";
 }
 
 async function lancer(ville) {
-  const email = memoire("canal") === "email", cle = email ? "ecartesEmail" : "ecartes"; // écarté faute de portable ne veut pas dire écarté par email
+  const email = memoire("canal") === "email", cle = email ? "ecartesEmail" : "ecartes2"; // écarté faute de portable ne veut pas dire écarté par email
   const ecartes = Object.fromEntries(Object.entries(memoire(cle) || {}).filter(([, le]) => Date.now() - le < DUREE));
   memoire("ville", ville);
   Object.assign(chasse, { encours: true, stop: false });

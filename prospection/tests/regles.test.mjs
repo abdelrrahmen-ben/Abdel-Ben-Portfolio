@@ -1,5 +1,5 @@
 import { ordre } from "../outils/ajouter-prets.mjs";
-import { domaines, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonNom } from "../public/sites.js";
+import { domaines, morte, numeroDe, officiels, parleDe, peutEtre, portableDe, porteSonNom, siteDe } from "../public/sites.js";
 // node --test tests/*.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -195,6 +195,7 @@ test("recherche automatique : dans le doute, écarté", () => {
   const f = { siret: "12345678901234", entreprise: "Dupont Plomberie", ville: "Lyon", portable: true, telephone: "06 39 98 12 34", services: ["fuite"], activite: "Plombier", prenom: "Luc" };
   assert.ok(juger(f, null).ok);
   assert.ok(!juger(f, undefined).ok && juger(f, undefined).passager);
+  assert.ok(juger(f, undefined).avoir && !juger({ ...f, portable: false }, undefined).avoir); // Claude reprend une vérification ratée
   assert.ok(!juger(f, { domaine: "a.fr", sur: false }).ok);
   assert.ok(!juger(f, { domaine: "a.fr", sur: true, vieux: false }).ok);
   assert.ok(juger(f, { domaine: "a.fr", sur: true, vieux: true }).ok);
@@ -214,6 +215,33 @@ test("recherche web : annuaires écartés, nom reconnu dans l'adresse, nom comme
   assert.ok(porteSonNom("eco-roy.fr", { entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)" }));
   assert.ok(!porteSonNom("oceaneplomberie.fr", { entreprise: "Plomberie Perez Julien" }));
   assert.ok(domaines({ entreprise: "ROY Consulting", nomComplet: "ROY CONSULTING (ECO ROY)", cp: "75012", email: "" }).includes("eco-roy.fr"));
+});
+
+test("adresse achetée sans site : page d'attente reconnue, vrai site gardé", () => {
+  for (const x of ["<title>x</title><h1>Site en construction</h1>", "Ce site n&rsquo;est pas là. Site non installé", "Le domaine exemple.fr est à vendre", "Apache2 Debian Default Page: It works!", "Index of /"]) assert.ok(morte(x), x);
+  for (const x of ["", "Dupont Plomberie, plombier à Lyon, 06 39 98 12 34", "Plombier à Lyon. ".repeat(100) + "Page galerie : site en construction"]) assert.ok(!morte(x), x.slice(0, 40));
+});
+
+/* sites : { adresse: page, ou "lente" }. web : réponses du moteur, une par essai ; un nombre est une panne. */
+async function cherche(f, sites, web) {
+  const vrai = globalThis.fetch, rep = (corps, entetes) => new Response(typeof corps === "string" ? corps : JSON.stringify(corps), { headers: entetes });
+  globalThis.fetch = async (url, o) => {
+    if (url === "/noms-fr.txt") return rep("rien-du-tout");
+    if (url === "/api/web") { const r = web.length > 1 ? web.shift() : web[0]; return typeof r === "number" ? new Response("{}", { status: r }) : rep(r); }
+    if (url === "/api/page") { const h = sites[JSON.parse(o.body).domaine]; return h === "lente" ? rep("", { "X-Page": "lente" }) : rep(h || "", { "X-Page": h ? "lue" : "absente" }); }
+    return rep({ Answer: sites[new URL(url).searchParams.get("name")] === undefined ? [] : [{ type: 1 }] });
+  };
+  try { return await siteDe({ entreprise: "VUL Pro", nomComplet: "", ville: "Maule", cp: "78580", email: "", declare: "", siret: "81918104100032", telephone: "06 39 98 12 34", ...f }); } finally { globalThis.fetch = vrai; }
+}
+test("vérification impossible : un homonyme lent ou un site mort ne bloque plus", async () => {
+  assert.equal(await cherche({}, { "vulpro.com": "lente" }, [[]]), null);
+  assert.deepEqual(await cherche({}, { "vulpro.com": "lente" }, [[{ hote: "vulpro.com", texte: "" }]]), { domaine: "vulpro.com", sur: false });
+  assert.equal(await cherche({}, {}, [502, []]), null); // le moteur répond au deuxième essai
+  assert.equal(await cherche({}, {}, [502]), undefined);
+  await assert.rejects(cherche({}, {}, [429]), (e) => e.arret);
+  assert.equal(await cherche({ declare: "vul-plomberie.fr" }, {}, [[]]), null); // l'adresse n'existe plus
+  assert.equal(await cherche({ declare: "vul-plomberie.fr" }, { "vul-plomberie.fr": "Site en construction" }, [[]]), null);
+  assert.deepEqual(await cherche({ declare: "vul-plomberie.fr" }, { "vul-plomberie.fr": "" }, [[]]), { domaine: "vul-plomberie.fr", sur: false }); // à Claude de regarder
 });
 
 test("suivi : chaque personne contactée est rangée une seule fois", () => {

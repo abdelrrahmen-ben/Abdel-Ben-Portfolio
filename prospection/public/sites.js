@@ -86,6 +86,13 @@ export function portableDe(html) {
   return "";
 }
 
+/* Une adresse achetée mais sans vrai site : page d'attente de l'hébergeur, « en construction », domaine à vendre. Une page longue est un vrai site. */
+const ATTENTE = /site (internet |web )?(est )?(actuellement )?(en (cours de )?(construction|creation|maintenance)|non installe|bientot disponible)|domain[e]?\b.{0,60}(a vendre|for sale|parked|bien ete cree)|(a vendre|for sale).{0,40}domain|apache.{0,40}(test|default) page|welcome to nginx|it works!|^index of \//;
+export function morte(html) {
+  const texte = plat(html.replace(/<(script|style|title)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ")).replace(/&nbsp;|\s+/g, " ").trim();
+  return texte.length < 1500 && ATTENTE.test(texte);
+}
+
 // Pas prévu pour un téléphone. Une page vide ou bloquée ne prouve rien.
 const vieux = (html) => html.length > 500 && !/<meta[^>]+viewport/i.test(html);
 const deuxFois = (f) => f().catch(f); // une lenteur passagère ne doit pas faire croire qu'il n'a pas de site
@@ -115,28 +122,34 @@ export const porteSonNom = (hote, { entreprise, nomComplet }) => [entreprise, ..
 /* { domaine, sur, vieux, portable } si un site est trouvé (sur : la page parle bien de lui ; vieux : pas prévu pour un téléphone), null si aucun, undefined si la vérification a échoué. */
 export async function siteDe(f, web = true) {
   const declare = f.declare || (emailPerso(f.email) ? plat(f.email.split("@")[1]) : ""), doutes = new Set();
+  const mortes = new Set(), lentes = new Set();
   let panne = false;
   // Une adresse qui ne fait que ressembler à son nom doit porter son numéro : la ville ne suffit pas.
   const pistes = new Map(domaines(f).map((d) => [d, true]));
   try { for (const { domaine, exact } of officiels(await lireListe(), f)) if (!pistes.has(domaine)) pistes.set(domaine, exact); } catch { panne = true; }
   const trouves = await Promise.all([...pistes].map(async ([domaine, exact]) => {
     try {
-      if (!(await deuxFois(() => existe(domaine)))) return;
+      if (!(await deuxFois(() => existe(domaine))) && !(domaine === declare && await deuxFois(() => existe("www." + domaine)))) return void mortes.add(domaine);
       const lit = () => page(domaine), p = await (exact ? deuxFois(lit) : lit());
+      if (morte(p.html)) return void mortes.add(domaine);
       if (exact && (p.bloquee ? domaine.endsWith(".fr") : peutEtre(p.html, domaine, f))) doutes.add(domaine);
       return (exact ? parleDe : numeroDe)(p.html, f) && { domaine, sur: true, vieux: vieux(p.html), portable: portableDe(p.html) };
-    } catch { panne ||= exact; }
+    } catch { if (exact) lentes.add(domaine); }
   }));
-  const site = trouves.find(Boolean), doute = declare || [...pistes.keys()].find((d) => doutes.has(d));
+  const site = trouves.find(Boolean), doute = (!mortes.has(declare) && declare) || [...pistes.keys()].find((d) => doutes.has(d));
   if (site || doute) return site || { domaine: doute, sur: false };
-  if (!web) return panne ? undefined : null;
+  if (!web) return panne || lentes.size ? undefined : null;
   // Dernier contrôle : un moteur de recherche trouve aussi les adresses qu'on ne peut pas deviner.
   try {
-    const vus = await Promise.all((await surLeWeb(`"${f.entreprise}" ${commercial(f)} plombier ${f.ville}`.slice(0, 250))).filter((x) => !pistes.has(x.hote)).map(async ({ hote, texte }) => {
+    const requete = `"${f.entreprise}" ${commercial(f)} plombier ${f.ville}`.slice(0, 250);
+    const reponses = await surLeWeb(requete).catch((e) => { if (e.arret) throw e; return surLeWeb(requete); });
+    const vus = await Promise.all(reponses.filter((x) => !pistes.has(x.hote)).map(async ({ hote, texte }) => {
       const sien = porteSonNom(hote, f), p = await page(hote).catch(() => ({ html: "" }));
       // Son nom dans l'adresse : sa ville et son métier suffisent. Sinon il faut son numéro sur la page d'accueil, ce qui écarte les annuaires.
-      return (sien ? parleDe(p.html + " " + texte, f) : numeroDe(p.html, f)) && { domaine: hote, sur: true, vieux: vieux(p.html), portable: portableDe(p.html) };
+      return !morte(p.html) && (sien ? parleDe(p.html + " " + texte, f) : numeroDe(p.html, f)) && { domaine: hote, sur: true, vieux: vieux(p.html), portable: portableDe(p.html) };
     }));
-    return vus.find(Boolean) || (panne ? undefined : null);
+    // Une adresse devinée trop lente ne compte que si le moteur la donne aussi : sinon c'est le plus souvent un homonyme.
+    const lente = reponses.find((x) => lentes.has(x.hote));
+    return vus.find(Boolean) || (lente ? { domaine: lente.hote, sur: false } : null);
   } catch (e) { if (e.arret) throw e; }
 }

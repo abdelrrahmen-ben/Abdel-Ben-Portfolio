@@ -13,7 +13,7 @@ const texte = (v) => (typeof v === "number" ? v : `'${String(v).replace(/'/g, "'
 // Une ligne n'entre que si la personne n'est ni déjà là, ni dans « Ne plus contacter ».
 export function ordre(d, le = new Date().toISOString()) {
   const { champs: c, erreurs } = verifier({ ...d, source: "Sélection vérifiée", site_verifie: true }, true);
-  if (!/^\+33[67]/.test(c.telephone || "")) erreurs.telephone = "Il faut un portable.";
+  if (!/^\+33[67]/.test(c.telephone || "") && !c.email) erreurs.telephone = "Il faut un portable ou un email.";
   if (!c.siret) erreurs.siret = "Numéro au registre manquant.";
   if (c.prenom === undefined) erreurs.prenom = "Chercher le prénom du dirigeant au registre (\"\" s'il est introuvable).";
   if (!c.notes) erreurs.notes = "Écrire ce qui a été vérifié.";
@@ -22,7 +22,7 @@ export function ordre(d, le = new Date().toISOString()) {
   const empreintes = [c.telephone, c.email, c.siret].filter(Boolean).map((v) => texte(createHash("sha256").update(v).digest("hex")));
   return `INSERT INTO prospects (${Object.keys(fiche)}) SELECT ${Object.values(fiche).map(texte)}
     WHERE NOT EXISTS (SELECT 1 FROM oppositions WHERE empreinte IN (${empreintes}))
-    AND NOT EXISTS (SELECT 1 FROM prospects WHERE telephone = ${texte(c.telephone)} OR siret = ${texte(c.siret)}
+    AND NOT EXISTS (SELECT 1 FROM prospects WHERE (telephone <> '' AND telephone = ${texte(c.telephone || "")}) OR siret = ${texte(c.siret)}
       OR (email <> '' AND email = ${texte(c.email || "")}) OR (nom_norme = ${texte(c.nom_norme)} AND ville_norme = ${texte(c.ville_norme)}))
     RETURNING entreprise;`;
 }

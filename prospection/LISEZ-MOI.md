@@ -86,7 +86,7 @@ Page « Rechercher », bouton « Rechercher 10 clients ». L'outil part de la vi
 3. **Bodacc** : pas de liquidation, redressement ni radiation.
 4. **Son site** : liste officielle des .fr, adresses probables, puis recherche sur tout le web (Tavily) avec son nom et son nom commercial. La page doit porter son numéro, ou sa ville et son métier.
 
-Gardé : un portable, et pas de site ou un site non adapté au téléphone. Dans le doute, il est écarté, avec la raison affichée. Google Maps n'est pas lu (ses conditions l'interdisent) : un bouton sur la fiche l'ouvre.
+Gardé : un portable, et pas de site ou un site non adapté au téléphone. Dans le doute, il est confié à Claude s'il est branché, sinon écarté avec la raison affichée. Une adresse devinée qui ne répond pas ne compte que si le moteur web la cite aussi ; une adresse morte, à vendre ou « en construction » compte comme pas de site. Avec Claude, les plombiers sans portable mais avec un email sont gardés pour « Par email ». Google Maps n'est pas lu (ses conditions l'interdisent) : un bouton sur la fiche l'ouvre.
 Les plombiers écartés sont retenus deux mois dans le navigateur, pour ne pas les revérifier.
 
 **Moteur de recherche web.** Sans clé, l'accès d'essai de Tavily s'arrête après une quinzaine de recherches. Avec un compte gratuit (tavily.com, sans carte, 1 000 recherches par mois) :
