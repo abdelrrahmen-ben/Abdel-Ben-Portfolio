@@ -28,7 +28,7 @@ export function preparer(f, site, raison, jour) {
    avance({ verifies, trouves, rayon, nom }), ecarte(f, raison, passager), arret() : vrai pour s'arrêter. Renvoie { trouves, lieu, epuise }. */
 export async function selectionner({ ville, voulus, email, api, claude, connus, avance, ajoute, ecarte, arret, jour }) {
   const { centre } = await localiser({ ville }), vus = new Set(connus);
-  const finalistes = [], bloques = [], mails = []; // pour Claude : à vérifier, ceux que le moteur web n'a pas pu contrôler, et ceux qu'on ne peut joindre que par email
+  const finalistes = [], bloques = [], attente = []; // pour Claude : à vérifier, ceux que le moteur web n'a pas pu contrôler, et ceux qui passent après (email seulement, ou trop de sites)
   let trouves = 0, verifies = 0, encours = 0, sites = 0;
   for (const rayon of RAYONS) {
     avance({ verifies, trouves, rayon, lieu: centre.nom });
@@ -48,12 +48,13 @@ export async function selectionner({ ville, voulus, email, api, claude, connus, 
           avance({ verifies, trouves, rayon, lieu: centre.nom, nom: f.entreprise });
           const site = await siteDe(f, f.portable || email), v = juger(f, site, email);
           if (claude && (v.ok || v.avoir)) {
-            // Pas plus de SITES sites à juger, sinon il ne reste plus de place pour ceux qui n'en ont pas.
+            // Pas plus de SITES sites à juger d'abord, sinon il ne reste plus de place pour ceux qui n'en ont pas. Les autres attendent leur tour.
             if (!site || sites < SITES) { sites += !!site; finalistes.push(preparer(f, site, v.raison, jour)); trouves++; }
+            else attente.push(preparer(f, site, v.raison, jour));
           } else if (v.ok) try { await api("prospects", "POST", preparer(f, site, v.raison, jour)); trouves++; ajoute(); }
           catch (e) { if (!e.erreur) throw e; ecarte(f, e.message, true); } // doublon ou refus de contact : on passe au suivant
           else if (claude && !email && !f.portable && f.email) {
-            mails.push(preparer(f, site, v.raison, jour));
+            attente.push(preparer(f, site, v.raison, jour));
             ecarte(f, "pas de portable : gardé pour « Par email »", true);
           } else ecarte(f, v.raison, v.passager);
           verifies++;
@@ -65,8 +66,8 @@ export async function selectionner({ ville, voulus, email, api, claude, connus, 
       }
     }));
     const panne = fins.find((x) => x.status === "rejected")?.reason;
-    if (panne) throw Object.assign(panne, { finalistes, mails, bloques: bloques.slice(0, SITES * 2) });
-    if (arret() || trouves >= voulus) return { trouves, finalistes, mails, lieu: centre.nom };
+    if (panne) throw Object.assign(panne, { finalistes, attente, bloques: bloques.slice(0, SITES * 2) });
+    if (arret() || trouves >= voulus) return { trouves, finalistes, attente, lieu: centre.nom };
   }
-  return { trouves, finalistes, mails, lieu: centre.nom, epuise: true };
+  return { trouves, finalistes, attente, lieu: centre.nom, epuise: true };
 }

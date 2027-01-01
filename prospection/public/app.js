@@ -1,4 +1,4 @@
-import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, lisible, parEmail, suivi, variante } from "./message.js";
+import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, messagePret, lisible, parEmail, suivi, variante, versWhatsapp } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -30,6 +30,8 @@ async function api(chemin, methode = "GET", corps) {
   if (!r.ok) throw Object.assign(new Error(d.erreur || "Accès refusé. Rechargez la page pour vous reconnecter."), d);
   return d;
 }
+
+const tactile = () => !matchMedia("(pointer: fine)").matches; // téléphone ou tablette
 
 let minuterie;
 function dire(texte, grave) {
@@ -270,12 +272,12 @@ async function suivreClaude(zone, vu) {
   const oublier = () => { memoire("demande", null); relire(); };
   const bouton = (texte, corps, plein = true) => el("button", { type: "button", className: `bouton large${plein ? " plein" : ""}`, onclick: action(async () => { await demander(corps); memoire("demande", null); await relire(); }) }, texte);
   zone.replaceChildren(...[
-    c.encours ? el("h2", { role: "status" }, c.chercher ? "Claude cherche des plombiers" : `Claude vérifie ${pluriel(c.enlot, "plombier")}`)
+    c.encours ? el("h2", { role: "status" }, c.relances && !c.enlot ? `Claude prépare ${pluriel(c.relances, "relance")}` : c.chercher ? "Claude cherche des plombiers" : `Claude vérifie ${pluriel(c.enlot, "plombier")}`)
       : demande ? el("h2", {}, "Claude peut-il chercher à la place ?")
         : c.restants ? el("h2", {}, `${pluriel(c.restants, "plombier")} à faire vérifier`) : fini && el("h2", {}, "Claude a fini"),
     c.encours && el("p", { className: "doux" }, "Vous pouvez fermer cette page. Les clients acceptés arrivent dans « Clients prêts »."),
     !c.encours && c.arrete && el("p", { className: "doux" }, "Claude s'est arrêté avant la fin."),
-    !c.encours && !demande && c.restants > c.parLot && el("p", { className: "doux" }, `Claude en vérifie ${c.parLot} à la fois, pour ménager votre abonnement.`),
+    !c.encours && !demande && c.restants > c.parLot && el("p", { className: "doux" }, `Claude en vérifie ${c.parLot} à la fois, pour ménager votre abonnement. Il continue tout seul matin et après-midi.`),
     demande && el("p", {}, demande.raison),
     demande && el("p", { className: "doux" }, "Cela utilise plus de votre abonnement Claude qu'une simple vérification."),
     demande ? el("div", { className: "choix" }, bouton("Oui, passer par Claude", { chercher: demande.chercher, ville: demande.ville }), el("button", { type: "button", className: "bouton large", onclick: oublier }, "Non"))
@@ -287,14 +289,14 @@ async function suivreClaude(zone, vu) {
   zone.hidden = !zone.childElementCount;
 }
 // Fin d'une recherche : confie les finalistes à Claude, ou prépare la demande si l'outil n'y arrive pas. Renvoie la phrase à afficher.
-async function confier({ finalistes, bloques = [], mails = [], epuise, lieu }, ville, panne) {
+async function confier({ finalistes, bloques = [], attente = [], epuise, lieu }, ville, panne) {
   const manque = memoire("canal") === "email" ? false : panne ? bloques.length + finalistes.length < VOULUS : !!epuise && finalistes.length < VOULUS;
   if (panne || manque) memoire("demande", { ville, chercher: manque, raison: panne ? `La recherche est bloquée : ${panne}` : `Il ne reste plus assez de nouveaux plombiers dans la liste officielle autour de ${lieu}.` });
-  // D'abord ceux à contacter par email : Claude commence par les derniers reçus, donc par les portables. 30 fiches au plus par demande.
-  for (let i = 0; i < mails.length; i += 30) await demander({ fiches: mails.slice(i, i + 30), ville, attendre: true }).catch(() => {}); // sinon ils reviennent à la recherche suivante
+  // D'abord ceux qui peuvent attendre : Claude commence par les derniers reçus. 30 fiches au plus par demande.
+  for (let i = 0; i < attente.length; i += 30) await demander({ fiches: attente.slice(i, i + 30), ville, attendre: true }).catch(() => {}); // sinon ils reviennent à la recherche suivante
   const fiches = [...finalistes, ...bloques];
   if (fiches.length) await demander({ fiches, ville, attendre: !!panne });
-  return panne ? "La recherche a du mal. Claude vous demande votre accord." : fiches.length ? "Claude les vérifie maintenant. Vous pouvez fermer la page." : mails.length ? `${pluriel(mails.length, "plombier")} sans portable à faire vérifier pour « Par email ».` : "";
+  return panne ? "La recherche a du mal. Claude vous demande votre accord." : fiches.length ? "Claude les vérifie maintenant. Vous pouvez fermer la page." : attente.length ? `${pluriel(attente.length, "plombier")} en attente : Claude les vérifie à son prochain passage.` : "";
 }
 
 async function lancer(ville) {
@@ -408,7 +410,7 @@ function afficherFiche(p, texteSaisi) {
   const quoi = etape(p), lettre = variante(p, ctx.reglages), dernier = insiste(p), annonce = quoi === "relance" && p.demo_active && p.coupure_le;
   const essai = essaiEmail(p, ctx.jour, jourDe, Number(ctx.reglages.relances_max)), mail = parEmail(p) || essai; // l'email passe devant WhatsApp
   const modeleRelance = essai ? "modele_email" : dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
-  const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), modele = mail && brut ? avecRefus(brut) : brut;
+  const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), pret = !annonce && !dernier && messagePret(p), texte = pret || brut, modele = mail && texte ? avecRefus(texte) : texte;
   const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
   const epuise = p.relances >= Number(ctx.reglages.relances_max);
   // Un conseil, jamais un blocage : c'est vous qui décidez quand relancer.
@@ -421,16 +423,16 @@ function afficherFiche(p, texteSaisi) {
       : ecritAujourdhui ? "Vous lui avez déjà écrit aujourd'hui."
         : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}.` : "";
   let dernierCanal = p.telephone && !mail ? "whatsapp" : "email";
-  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail ? 4 : 11, value: texteSaisi ?? modele });
+  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail && !pret ? 4 : 11, value: texteSaisi ?? modele });
   const confirmer = el("div", { className: "confirmer", hidden: true });
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
     return el("button", {
       type: "button", className: canal === (mail ? "email" : "whatsapp") ? "bouton plein large" : "bouton", disabled: !possible, title: possible ? "" : manque,
       onclick: () => {
-        const gmail = canal === "email" && matchMedia("(pointer: fine)").matches; // ordinateur : Gmail sur le web ; téléphone : l'app d'email
-        const url = liensEnvoi(p, zone.value)[gmail ? "gmail" : canal];
-        canal === "whatsapp" || gmail ? window.open(url, "_blank", "noopener") : (location.href = url);
+        const gmail = canal === "email" && !tactile(); // ordinateur : Gmail sur le web ; téléphone : l'app d'email
+        const url = liensEnvoi(p, zone.value, tactile())[gmail ? "gmail" : canal];
+        (canal === "whatsapp" && !tactile()) || gmail ? window.open(url, "_blank", "noopener") : (location.href = url);
         dernierCanal = canal;
         if (quoi !== "premier") return; // le bouton « Personne recontactée » est déjà affiché
         confirmer.replaceChildren(el("p", {}, "Le message est-il parti ?"),
@@ -446,6 +448,7 @@ function afficherFiche(p, texteSaisi) {
         el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "discussion" }, "Relances arrêtées")) }, "Il a répondu"),
         el("button", { type: "button", className: "bouton", onclick: action(async () => { if (confirm(`${p.entreprise} a dit non ? Vous ne pourrez plus lui écrire et son lien sera coupé.`)) await maj("", "PATCH", { statut: "ne_plus" }, "Ne sera plus contacté"); }) }, "Il a dit non")),
       conseil && el("p", { className: "attente" }, conseil),
+      pret && el("p", { className: "attente" }, "Claude a écrit ce message pour cette personne. Relisez-le avant de l'envoyer."),
       el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : annonce ? "Votre message" : dernier ? "Dernier message" : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
@@ -501,7 +504,7 @@ function afficherFiche(p, texteSaisi) {
     el("h1", {}, p.entreprise),
     el("p", { className: "doux" }, [`${p.prenom} ${p.nom}`.trim(), p.activite, p.ville, lisible(p.telephone).replaceAll(" ", "\u00a0")].filter(Boolean).join(" · ")),
     el("div", { className: "actions contacts" }, p.telephone && el("a", { className: "bouton", href: "tel:" + p.telephone }, "Appeler"),
-      p.telephone && p.message_envoye_le && !arret && !parEmail(p) && el("a", { className: "bouton", href: `https://wa.me/${p.telephone.slice(1)}`, target: "_blank", rel: "noopener noreferrer" }, "Conversation WhatsApp"),
+      p.telephone && p.message_envoye_le && !arret && !parEmail(p) && el("a", { className: "bouton", href: versWhatsapp(p.telephone, tactile()), target: tactile() ? "" : "_blank", rel: "noopener noreferrer" }, "Conversation WhatsApp"),
       !aVerifier && el("a", { className: "bouton", href: lienCarte(p), target: "_blank", rel: "noopener noreferrer" }, "Google Maps"),
       p.site && el("a", { className: "bouton", href: `http://${p.site}/`, target: "_blank", rel: "noopener noreferrer" }, "Son site")),
     verification,
@@ -604,4 +607,7 @@ async function aller() {
   }
 }
 addEventListener("hashchange", aller);
+document.getElementById("actualiser").addEventListener("click", () => location.reload());
+// Retour sur l'application : les listes se remettent à jour. Jamais une fiche ni un formulaire, pour ne rien effacer.
+addEventListener("visibilitychange", () => { if (!document.hidden && ["", "suivi"].includes(vueActive())) VUES[vueActive()]().catch((e) => dire(e.message, true)); });
 aller();

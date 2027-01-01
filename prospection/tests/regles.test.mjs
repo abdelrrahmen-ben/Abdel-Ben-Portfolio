@@ -4,7 +4,7 @@ import { domaines, morte, numeroDe, officiels, parleDe, peutEtre, portableDe, po
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail, messagePret, aPreparer } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -283,4 +283,21 @@ test("par email : sans portable tout de suite, sans réponse une seule fois et 4
   const neuf = { ...p, id: "b", telephone: "", statut: "demo_generee", message_envoye_le: null, dernier_message: null, relances: 0 }, g = aFaire([p, neuf], "2026-12-30", (d) => d, 2);
   assert.deepEqual([g.emails.map((x) => x.id), g.envoyer], [["b", "a"], []]);
   assert.equal(avecRefus(avecRefus("x")), avecRefus("x")); assert.equal(avecRefus(REGLAGES.modele_relance), REGLAGES.modele_relance);
+});
+
+test("relance écrite par Claude : seulement pour qui attend, et jusqu'au prochain envoi", () => {
+  const p = { id: "a", statut: "message_envoye", message_envoye_le: "2026-12-20T10:00:00Z", dernier_message: "2026-12-20T10:00:00Z", relance_le: "2026-12-24", relances: 0, visites: 0, demo_active: 1, telephone: "+33600000001" };
+  const qui = (x) => aPreparer(aFaire([{ ...p, ...x }], "2027-01-01", jourParis, 2)).length;
+  assert.equal(qui({}), 1);
+  assert.equal(qui({ statut: "discussion" }) + qui({ statut: "ne_plus", relance_le: null }) + qui({ relance_le: "2027-01-05" }) + qui({ demo_active: 0 }), 0);
+  const ecrit = { message_prepare: "Bonjour", prepare_le: "2027-01-01T08:00:00Z" };
+  assert.equal(messagePret({ ...p, ...ecrit }), "Bonjour"); assert.equal(qui(ecrit), 0);
+  assert.equal(messagePret({ ...p, ...ecrit, dernier_message: "2027-01-01T09:00:00Z" }), "");
+  assert.equal(messagePret({ ...p, ...ecrit, statut: "ne_plus" }), "");
+});
+
+test("WhatsApp : application sur téléphone, page web sur ordinateur", () => {
+  const p = { telephone: "+33600000001", entreprise: "Z" };
+  assert.equal(liensEnvoi(p, "a & b", true).whatsapp, "whatsapp://send?phone=33600000001&text=a%20%26%20b");
+  assert.equal(liensEnvoi(p, "a & b").whatsapp, "https://wa.me/33600000001?text=a%20%26%20b");
 });

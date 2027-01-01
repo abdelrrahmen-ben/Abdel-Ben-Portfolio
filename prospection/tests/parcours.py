@@ -33,7 +33,7 @@ with sync_playwright() as pw:
     verifie("lien unique dans le message", p["lien"] in pg.input_value("#message"))
     photo(pg, "2-fiche")
     pg.evaluate("window.open = (u) => { window.ouvert = u; }"); pg.click("text=Ouvrir dans WhatsApp")
-    verifie("WhatsApp prérempli", pg.evaluate("window.ouvert").startswith("https://wa.me/336"))
+    verifie("WhatsApp ouvert sans page en plus", pg.evaluate("window.ouvert") is None and pg.locator("text=C'est envoyé").is_visible())
     pg.click("text=C'est envoyé"); pg.wait_for_selector("text=Envoi enregistré")
     verifie("statut : message envoyé", pg.input_value("#statut") == "message_envoye")
     print("   parcours joué en", round(time.time() - debut), "s")

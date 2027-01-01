@@ -16,10 +16,13 @@ export function ecrire(modele, p) {
 // Un email de prospection doit toujours permettre de refuser simplement (CNIL).
 export const avecRefus = (t) => (/répondez (simplement )?(« )?non/i.test(t) ? t : t.trimEnd() + "\n\nSi ce n'est pas pour vous, répondez simplement non et je ne vous écrirai plus.");
 
-export function liensEnvoi(p, texte) {
+// appli : ouvre directement l'application. Sur iPhone, wa.me laisse derrière lui une page blanche à fermer.
+export const versWhatsapp = (tel, appli, texte = "") => (appli ? `whatsapp://send?phone=${tel.slice(1)}${texte && "&text=" + texte}` : `https://wa.me/${tel.slice(1)}${texte && "?text=" + texte}`);
+
+export function liensEnvoi(p, texte, appli) {
   const t = encodeURIComponent(texte), sujet = encodeURIComponent("Une démo de site pour " + p.entreprise), corps = encodeURIComponent(avecRefus(texte));
   return {
-    whatsapp: p.telephone && `https://wa.me/${p.telephone.slice(1)}?text=${t}`,
+    whatsapp: p.telephone && versWhatsapp(p.telephone, appli, t),
     sms: p.telephone && `sms:${p.telephone}?&body=${t}`,
     email: p.email && `mailto:${encodeURIComponent(p.email).replace("%40", "@")}?subject=${sujet}&body=${corps}`,
     gmail: p.email && `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(p.email)}&su=${sujet}&body=${corps}`, // sur ordinateur
@@ -60,6 +63,13 @@ export function aFaire(prospects, jour, jourDe, relancesMax) {
   g.relances.sort((a, b) => a.relance_le.localeCompare(b.relance_le));
   return g;
 }
+
+/* La relance écrite par Claude, tant qu'aucun message n'est parti depuis. */
+export const messagePret = (p) => (etape(p) === "relance" && p.message_prepare && p.prepare_le > p.dernier_message ? p.message_prepare : "");
+/* Ceux à relancer aujourd'hui : on peut leur écrire, et pas encore de réponse. */
+export const aRelancer = (g) => [...g.vus, ...g.relances, ...g.emails].filter((p) => etape(p) === "relance" && (p.telephone || p.email));
+/* Parmi eux, ceux dont Claude doit écrire le message. Le dernier message annonce une date : il garde son modèle. */
+export const aPreparer = (g) => aRelancer(g).filter((p) => p.demo_active && !p.coupure_le && !insiste(p) && !messagePret(p));
 
 /* Ce que sont devenues les personnes contactées : elles ont répondu, on attend, ou toutes les relances sont restées sans réponse. */
 export const REPONSES = ["interesse", "discussion", "rendez_vous", "devis", "gagne", "ne_plus"];

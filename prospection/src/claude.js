@@ -1,5 +1,5 @@
-/* Claude vérifie les finalistes, avec l'abonnement du propriétaire : une tâche en ligne (claude.ai/code/routines) est lancée par son déclencheur API.
-   Elle reçoit une clé à usage limité, qui ne permet que de lire les finalistes de son lot et de répondre oui ou non.
+/* Claude vérifie les finalistes et écrit les relances, avec l'abonnement du propriétaire : une tâche en ligne (claude.ai/code/routines) est lancée par son déclencheur API.
+   Elle reçoit une clé à usage limité, qui ne permet que de lire son lot, de répondre oui ou non, et d'écrire une relance à relire.
    Réglages : CLAUDE_URL (wrangler.jsonc) et le secret CLAUDE_JETON. Consigne de la tâche : outils/consigne-claude.md. */
 import { verifier } from "./regles.js";
 
@@ -17,11 +17,11 @@ export async function suivi(base, env) {
   const lot = await dernierLot(base), restants = await enAttente(base);
   const { results } = lot ? await base.prepare("SELECT entreprise, verdict, raison FROM candidats WHERE lot = ? AND verdict <> '' ORDER BY le DESC").bind(lot.id).all() : { results: [] };
   const { n } = lot ? await base.prepare("SELECT COUNT(*) AS n FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).first() : { n: 0 };
-  return { actif: claudeActif(env), enlot: n, parLot: PAR_LOT, encours: vivant(lot), chercher: !!lot?.chercher, arrete: !!lot && !lot.fini_le && !vivant(lot), lien: lot?.lien || "", restants, reponses: results };
+  return { actif: claudeActif(env), enlot: n, parLot: PAR_LOT, encours: vivant(lot), chercher: !!lot?.chercher, relances: lot?.relancer ? JSON.parse(lot.relancer).length : 0, arrete: !!lot && !lot.fini_le && !vivant(lot), lien: lot?.lien || "", restants, reponses: results };
 }
 
 /* fiches : nouveaux finalistes. attendre : les garder sans lancer Claude. chercher : Claude trouve aussi des plombiers lui-même. */
-export async function lancer(base, env, d, { code, empreinte, origine }) {
+export async function lancer(base, env, d, outils) {
   if (!claudeActif(env)) return erreur(409, "Claude n'est pas encore branché.");
   const fiches = d.fiches || [], ville = typeof d.ville === "string" ? d.ville.slice(0, 80) : "";
   if (!Array.isArray(fiches) || fiches.length > 30) return erreur(400, "Demande illisible.");
@@ -34,9 +34,19 @@ export async function lancer(base, env, d, { code, empreinte, origine }) {
   if (vivant(await dernierLot(base))) return erreur(409, "Claude travaille déjà. Attendez qu'il ait fini.");
   if (!d.chercher && !(await enAttente(base))) return erreur(409, "Aucun plombier à vérifier.");
 
+  return demarrer(base, env, { chercher: d.chercher, ville }, outils);
+}
+
+/* Passage automatique : les relances à écrire (identifiants), et les plombiers qui attendent encore une vérification. Rien à faire : rien n'est lancé. */
+export async function passage(base, env, ids, outils) {
+  if (!claudeActif(env) || vivant(await dernierLot(base)) || (!ids.length && !(await enAttente(base)))) return null;
+  return demarrer(base, env, { relancer: ids.slice(0, PAR_LOT) }, outils);
+}
+
+async function demarrer(base, env, { chercher, ville = "", relancer = [] }, { code, empreinte, origine }) {
   const cle = code(), id = crypto.randomUUID();
   await base.batch([
-    base.prepare("INSERT INTO lots (id, cle, chercher, ville, cree_le) VALUES (?, ?, ?, ?, ?)").bind(id, await empreinte(cle), d.chercher ? 1 : 0, ville, maintenant()),
+    base.prepare("INSERT INTO lots (id, cle, chercher, ville, relancer, cree_le) VALUES (?, ?, ?, ?, ?, ?)").bind(id, await empreinte(cle), chercher ? 1 : 0, ville, relancer.length ? JSON.stringify(relancer) : "", maintenant()),
     base.prepare("UPDATE candidats SET lot = ? WHERE siret IN (SELECT siret FROM candidats WHERE verdict = '' ORDER BY le DESC, rowid LIMIT ?)").bind(id, PAR_LOT),
   ]);
   const r = await fetch(env.CLAUDE_URL, {
@@ -54,7 +64,7 @@ export async function lancer(base, env, d, { code, empreinte, origine }) {
 }
 
 /* Ce que Claude peut faire avec sa clé, et rien d'autre. creer : la même porte d'entrée que l'interface (doublons et refus de contact compris). */
-export async function robot(requete, base, chemin, { empreinte, creer }) {
+export async function robot(requete, base, chemin, { empreinte, creer, relances, ecrireRelance }) {
   const cle = requete.headers.get("Cle") || "";
   const lot = /^[\w-]{22}$/.test(cle) && await base.prepare("SELECT * FROM lots WHERE cle = ?").bind(await empreinte(cle)).first();
   if (chemin === "fin" && lot?.fini_le) return Response.json({ ok: true }); // déjà fermé par la dernière réponse
@@ -62,7 +72,7 @@ export async function robot(requete, base, chemin, { empreinte, creer }) {
   if (chemin === "liste" && requete.method === "GET") {
     const { results } = await base.prepare("SELECT fiche FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).all();
     const plombiers = results.map(({ fiche }) => { const { siret, entreprise, enseigne, prenom, nom, ville, cp, adresse, telephone, site, site_sur } = JSON.parse(fiche); return { siret, entreprise, enseigne, dirigeant: `${prenom || ""} ${nom || ""}`.trim(), ville, cp, adresse, telephone, site, site_sur }; });
-    return Response.json({ plombiers, chercher: lot.chercher ? { ville: lot.ville, combien: 10 } : null });
+    return Response.json({ plombiers, chercher: lot.chercher ? { ville: lot.ville, combien: 10 } : null, ...(lot.relancer && (await relances(JSON.parse(lot.relancer)))) });
   }
   if (requete.method !== "POST") return erreur(405, "Action impossible.");
   const brut = await requete.text();
@@ -82,8 +92,12 @@ export async function robot(requete, base, chemin, { empreinte, creer }) {
       if (!r.ok) return r;
     }
     await noter(d.siret, d.verdict, raison);
-    if (!lot.chercher && !(await base.prepare("SELECT 1 FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).first())) await base.prepare("UPDATE lots SET fini_le = ? WHERE id = ?").bind(maintenant(), lot.id).run();
+    if (!lot.chercher && !lot.relancer && !(await base.prepare("SELECT 1 FROM candidats WHERE lot = ? AND verdict = ''").bind(lot.id).first())) await base.prepare("UPDATE lots SET fini_le = ? WHERE id = ?").bind(maintenant(), lot.id).run();
     return Response.json({ ok: true });
+  }
+  if (chemin === "relance" && lot.relancer) {
+    if (!JSON.parse(lot.relancer).includes(d.id)) return erreur(404, "Ce prospect n'est pas dans ta liste.");
+    return ecrireRelance(d.id, d.message);
   }
   if (chemin === "ajout" && lot.chercher) {
     const { siret, entreprise, prenom, nom, ville, cp, adresse, telephone, site } = d;

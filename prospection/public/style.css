@@ -11,6 +11,7 @@
 body { margin: 0; background: var(--creme); color: var(--encre); font: 16px/1.5 var(--texte); -webkit-text-size-adjust: 100%; }
 h1, h2, p, ul, fieldset { margin: 0; padding: 0; }
 h1 { font: 500 32px/1.15 var(--titre); overflow-wrap: anywhere; }
+main > h1:first-child { padding-right: 44px; }
 h2, .h2 { font: 500 21px/1.25 var(--titre); }
 ul { list-style: none; }
 a { color: var(--accent-fonce); text-underline-offset: .2em; }
@@ -26,6 +27,9 @@ nav a { display: grid; justify-items: center; gap: 2px; padding: 8px 2px 7px; co
 @media (max-width: 374px) { nav a { padding-inline: 0; font-size: 11px; } }
 nav a[aria-current] { color: var(--accent); }
 nav a[aria-current] svg { fill: #F3DFD6; }
+/* Ajouté à l'écran d'accueil, l'outil n'a pas de bouton de navigateur pour recharger. */
+#actualiser { position: absolute; z-index: 1; top: calc(18px + env(safe-area-inset-top)); right: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: var(--brun); }
+@media (min-width: 48rem) { #actualiser { display: none; } }
 main { max-width: 1080px; margin: 0 auto; padding: calc(28px + env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom)); outline: 0; }
 
 .bouton { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 8px 16px; border: 1px solid #CFC3B3; border-radius: 12px; background: var(--papier); color: var(--encre); font: 600 15px/1.2 var(--texte); text-decoration: none; cursor: pointer; }

@@ -4,8 +4,8 @@
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
-import { claudeActif, lancer, robot, suivi } from "./claude.js";
-import { EN_ATTENTE, REPONSES, aFaire, etape, moisAvant } from "../public/message.js";
+import { claudeActif, lancer, passage, robot, suivi } from "./claude.js";
+import { EN_ATTENTE, REPONSES, aFaire, aPreparer, aRelancer, ecrire, essaiEmail, etape, moisAvant, parEmail } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -19,6 +19,7 @@ const ENTETES = {
 };
 const reponse = (statut, corps) => Response.json(corps, { status: statut });
 const erreur = (statut, message, plus) => reponse(statut, { erreur: message, ...plus });
+const ADRESSE = "https://crm.abdelben.fr", MENAGE = "15 3 * * *"; // le ménage de la nuit, voir wrangler.jsonc
 const DELAI_COUPURE = 4; // jours entre le dernier message et la coupure du lien
 const maintenant = () => new Date().toISOString();
 const code = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "");
@@ -268,6 +269,34 @@ async function chiffres(requete, base) {
   return texte(200, `Démos vues, à appeler : ${f.vus.length}\nÀ relancer : ${f.relances.length}\nPremiers messages à envoyer : ${f.envoyer.length}\nÀ vérifier : ${f.verifier.length}`);
 }
 
+/* Relances écrites par Claude. Il reçoit ce qu'il faut pour personnaliser, sans téléphone ni email ; il rend un texte à relire, rien ne part. */
+async function groupes(base) {
+  const r = await reglages(base), { results } = await base.prepare(FICHE).all();
+  return { r, g: aFaire(results, jourParis(Date.now()), jourParis, Number(r.relances_max)) };
+}
+async function relances(base, ids) {
+  const { r, g } = await groupes(base), jour = jourParis(Date.now());
+  const fiches = aPreparer(g).filter((p) => ids.includes(p.id)).map(presenter);
+  return {
+    a_relancer: aRelancer(g).length,
+    relances: fiches.map((p) => {
+      const essai = essaiEmail(p, jour, jourParis, Number(r.relances_max));
+      const modele = essai ? r.modele_email : p.derniere_visite ? r.modele_vu : r.modele_relance;
+      return { id: p.id, prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site: p.site, notes: p.notes.replace(/\S+@\S+|\+?\d(?:[ .-]?\d){8,}/g, "…"), canal: essai || parEmail(p) ? "email" : "whatsapp", demo_ouverte: !!p.derniere_visite,
+        relances_deja_faites: p.relances, jours_depuis: Math.round((Date.parse(jour) - Date.parse(jourParis(p.dernier_message))) / 864e5), lien: p.lien, exemple: ecrire(modele, p) };
+    }),
+  };
+}
+async function ecrireRelance(base, id, message) {
+  const p = await lire(base, id), texte = typeof message === "string" ? message.trim() : "";
+  if (!p || etape(p) !== "relance") return erreur(409, "Cette personne ne doit plus être relancée.");
+  if (texte.length < 30 || texte.length > 900 || /[{}[\]<>]/.test(texte)) return erreur(400, "Message de 30 à 900 caractères, sans accolade ni crochet.");
+  const lien = presenter(p).lien;
+  if (/https?:|www\./i.test(texte.replaceAll(lien, ""))) return erreur(400, "Le seul lien permis est celui de sa démo.");
+  await base.prepare("UPDATE prospects SET message_prepare = ?, prepare_le = ? WHERE id = ?").bind(texte, maintenant(), id).run();
+  return reponse(200, { ok: true });
+}
+
 async function api(requete, env, chemin) {
   const base = env.BASE, m = requete.method;
   let d = {};
@@ -320,7 +349,7 @@ export default {
     let r;
     if (PUBLICS.test(pathname)) r = await env.ASSETS.fetch(requete);
     else if (pathname === "/chiffres") r = await chiffres(requete, env.BASE);
-    else if (pathname.startsWith("/robot/")) r = await robot(requete, env.BASE, pathname.slice(7), { empreinte, creer: (d) => creer(env.BASE, d) });
+    else if (pathname.startsWith("/robot/")) r = await robot(requete, env.BASE, pathname.slice(7), { empreinte, creer: (d) => creer(env.BASE, d), relances: (ids) => relances(env.BASE, ids), ecrireRelance: (id, m) => ecrireRelance(env.BASE, id, m) });
     else if (!(await autorise(requete, env))) r = await connexion(requete, env);
     else if (pathname.startsWith("/api/")) {
       try { r = await api(requete, env, pathname.slice(5)); }
@@ -331,7 +360,11 @@ export default {
     return r;
   },
 
-  async scheduled(_, env) {
+  async scheduled({ cron }, env) {
+    if (cron !== MENAGE) {
+      const ids = aPreparer((await groupes(env.BASE)).g).map((p) => p.id), r = await passage(env.BASE, env, ids, { code, empreinte, origine: ADRESSE });
+      return console.log(`Passage de Claude : ${ids.length} relances à écrire, ${r ? r.status : "rien lancé"}`);
+    }
     const limite = new Date();
     limite.setMonth(limite.getMonth() - Number((await reglages(env.BASE)).duree_mois));
     const { meta } = await env.BASE.prepare("DELETE FROM prospects WHERE modifie_le < ? AND statut <> 'gagne'").bind(limite.toISOString()).run();

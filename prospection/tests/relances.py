@@ -56,7 +56,7 @@ with sync_playwright() as pw:
         # Vu le jour même : message court, copie, conversation, recontact
         fiche(vu); pg.wait_for_selector("#message"); photo("t8-vu"); avis = pg.input_value("#message")
         verifie("démo vue : on demande son avis", "qu'est-ce que vous avez pensé" in avis and "http" not in avis and "bon moment" in pg.locator(".attente").inner_text())
-        verifie("conversation WhatsApp sans texte", pg.get_attribute("text=Conversation WhatsApp", "href") == "https://wa.me/" + lire(vu)["telephone"][1:])
+        verifie("conversation WhatsApp sans texte", pg.get_attribute("text=Conversation WhatsApp", "href") == "whatsapp://send?phone=" + lire(vu)["telephone"][1:])
         pg.evaluate("Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (t) => { window.copie = t; } } })"); pg.click("text=Copier le message"); pg.wait_for_selector("text=Message copié"); verifie("message copié", pg.evaluate("window.copie") == avis)
         pg.click("text=Personne recontactée"); pg.wait_for_selector("text=Recontact enregistré"); verifie("recontact enregistré", lire(vu)["relances"] == 1 and "déjà écrit" in pg.locator(".attente").inner_text()); photo("t9-recontacte")
         sql(f"INSERT INTO evenements (prospect_id, type, le) VALUES ('{vu}', 'visite', strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '+1 minute'));")
