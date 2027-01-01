@@ -22,7 +22,9 @@ Réponds **oui** seulement si l'entreprise est bien un plombier, un artisan ou u
 - elle n'a aucun site, ou un site mort, piraté ou « en construction » (alors `site` vide) ;
 - ou son site est clairement à refaire : daté, illisible ou coupé sur téléphone, photos floues, textes d'exemple oubliés, aucun moyen visible d'appeler (alors `site` = son adresse).
 
-Réponds **non** si son site est correct et moderne, si c'est une grande entreprise ou une franchise, si ce n'est pas un plombier, si elle est fermée, ou si tu doutes encore après ces recherches. Dans `raison`, dis alors ce qui manque.
+Réponds **non** si son site est correct et moderne, si c'est une grande entreprise ou une franchise, si ce n'est pas un plombier, ou si elle est fermée, et seulement avec une preuve.
+
+Tu doutes encore de son site après ces recherches : réponds **oui**, `site` vide, et commence `raison` par « À vérifier : » avec ce qui reste incertain. Abdel regardera lui-même. Tu doutes que ce soit un plombier ouvert : réponds non et dis ce qui manque.
 
 Envoie chaque réponse dès que tu l'as :
 `curl -s -X POST -H "Cle: LA_CLE" -H "Content-Type: application/json" -d '{"siret":"...","verdict":"oui","site":"exemple.fr","raison":"..."}' https://crm.abdelben.fr/robot/verdict`
