@@ -4,7 +4,7 @@ import { domaines, morte, numeroDe, officiels, parleDe, peutEtre, portableDe, po
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail, messagePret, aPreparer } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail, messagePret, aPreparer, saluer } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -300,4 +300,11 @@ test("WhatsApp : application sur téléphone, page web sur ordinateur", () => {
   const p = { telephone: "+33600000001", entreprise: "Z" };
   assert.equal(liensEnvoi(p, "a & b", true).whatsapp, "whatsapp://send?phone=33600000001&text=a%20%26%20b");
   assert.equal(liensEnvoi(p, "a & b").whatsapp, "https://wa.me/33600000001?text=a%20%26%20b");
+});
+
+test("bonsoir le soir, bonjour la journée", () => {
+  assert.equal(saluer("Bonjour Paul,\nbonne journée", 18), "Bonsoir Paul,\nbonne soirée");
+  assert.equal(saluer("Bonsoir, ça va ?", 9), "Bonjour, ça va ?");
+  assert.equal(saluer("Bonjour,", 17), "Bonjour,"); assert.equal(saluer("Bonjour,", 2), "Bonsoir,");
+  assert.equal(saluer("Merci. Bonjour à tous", 20), "Merci. Bonjour à tous"); assert.equal(saluer("", 20), "");
 });

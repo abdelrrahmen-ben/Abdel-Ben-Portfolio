@@ -16,6 +16,12 @@ export function ecrire(modele, p) {
 // Un email de prospection doit toujours permettre de refuser simplement (CNIL).
 export const avecRefus = (t) => (/répondez (simplement )?(« )?non/i.test(t) ? t : t.trimEnd() + "\n\nSi ce n'est pas pour vous, répondez simplement non et je ne vous écrirai plus.");
 
+// « Bonsoir » de 18 h à 5 h, « Bonjour » le reste du temps. Seul le début du message change, et le mot de la fin.
+export function saluer(texte, heure) {
+  const soir = heure >= 18 || heure < 5;
+  return texte.replace(/^(\s*)(Bonjour|Bonsoir)(?!\p{L})/u, `$1${soir ? "Bonsoir" : "Bonjour"}`).replace(/(bonne) (journée|soirée)/gi, `$1 ${soir ? "soirée" : "journée"}`);
+}
+
 // appli : ouvre directement l'application. Sur iPhone, wa.me laisse derrière lui une page blanche à fermer.
 export const versWhatsapp = (tel, appli, texte = "") => (appli ? `whatsapp://send?phone=${tel.slice(1)}${texte && "&text=" + texte}` : `https://wa.me/${tel.slice(1)}${texte && "?text=" + texte}`);
 

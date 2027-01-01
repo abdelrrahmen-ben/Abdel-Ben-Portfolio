@@ -74,7 +74,7 @@ try:
         err = []; g.on("pageerror", lambda e: err.append(str(e))); photo = lambda n: sortie and g.screenshot(path=f"{sortie}/{n}.png")
         large = lambda: not g.evaluate("document.documentElement.scrollWidth > innerWidth")
         g.goto(CRM + "/#/chercher"); g.wait_for_selector("text=Claude a fini"); verifie("bilan affiché", large())
-        g.goto(CRM + "/#/p/" + i); g.wait_for_selector("text=Claude a écrit ce message"); photo("c0-relance"); verifie("relance personnalisée affichée, modifiable", g.input_value("#message") == texte and large()); g.goto(CRM + "/#/chercher")
+        g.goto(CRM + "/#/p/" + i); g.wait_for_selector("text=Claude a écrit ce message"); photo("c0-relance"); verifie("relance personnalisée affichée, modifiable", g.input_value("#message").replace("Bonsoir", "Bonjour") == texte and large()); g.goto(CRM + "/#/chercher")
         # Moteur en panne : la demande arrive, sur les deux pages.
         g.route("**/api/web", lambda r: r.fulfill(status=429, json={"erreur": "Le moteur refuse."}))
         g.route("**/api/claude", lambda r: r.continue_(post_data=json.dumps({**r.request.post_data_json, "ville": "Essai", "fiches": [f(8)] if r.request.post_data_json.get("fiches") else []})) if r.request.method == "POST" else r.continue_())

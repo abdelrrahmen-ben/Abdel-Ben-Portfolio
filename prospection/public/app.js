@@ -1,4 +1,4 @@
-import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, messagePret, lisible, parEmail, suivi, variante, versWhatsapp } from "./message.js";
+import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, messagePret, lisible, parEmail, saluer, suivi, variante, versWhatsapp } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -32,6 +32,8 @@ async function api(chemin, methode = "GET", corps) {
 }
 
 const tactile = () => !matchMedia("(pointer: fine)").matches; // téléphone ou tablette
+
+const heure = () => Number(new Intl.DateTimeFormat("en-GB", { hour: "2-digit", timeZone: "Europe/Paris" }).format(new Date()));
 
 let minuterie;
 function dire(texte, grave) {
@@ -410,7 +412,7 @@ function afficherFiche(p, texteSaisi) {
   const quoi = etape(p), lettre = variante(p, ctx.reglages), dernier = insiste(p), annonce = quoi === "relance" && p.demo_active && p.coupure_le;
   const essai = essaiEmail(p, ctx.jour, jourDe, Number(ctx.reglages.relances_max)), mail = parEmail(p) || essai; // l'email passe devant WhatsApp
   const modeleRelance = essai ? "modele_email" : dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
-  const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), pret = !annonce && !dernier && messagePret(p), texte = pret || brut, modele = mail && texte ? avecRefus(texte) : texte;
+  const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), pret = !annonce && !dernier && messagePret(p), texte = saluer(pret || brut, heure()), modele = mail && texte ? avecRefus(texte) : texte;
   const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
   const epuise = p.relances >= Number(ctx.reglages.relances_max);
   // Un conseil, jamais un blocage : c'est vous qui décidez quand relancer.
@@ -609,5 +611,9 @@ async function aller() {
 addEventListener("hashchange", aller);
 document.getElementById("actualiser").addEventListener("click", () => location.reload());
 // Retour sur l'application : les listes se remettent à jour. Jamais une fiche ni un formulaire, pour ne rien effacer.
+addEventListener("visibilitychange", () => {
+  const message = document.getElementById("message"); // fiche ouverte l'après-midi, envoyée le soir
+  if (!document.hidden && message) message.value = saluer(message.value, heure());
+});
 addEventListener("visibilitychange", () => { if (!document.hidden && ["", "suivi"].includes(vueActive())) VUES[vueActive()]().catch((e) => dire(e.message, true)); });
 aller();

@@ -36,7 +36,7 @@ with sync_playwright() as pw:
         verifie("clients ajoutés, message prêt", len(n) >= 1 and all(p["statut"] == "demo_generee" and p["site_verifie"] and p["siret"] and p["telephone"][:4] in ("+336", "+337") and p["notes"].startswith("Vérifié le") for p in n))
         ecartes = g.locator(".chasse li").all_text_contents(); verifie("site trouvé : écarté avec la raison", any("a déjà un site" in x for x in ecartes)); verifie("rien ne dépasse", large(g))
         g.reload(); g.wait_for_selector(".lancer button"); verifie("ville et plombiers écartés gardés en mémoire", g.input_value("[name=ville]") == "sainte geneviève des bois 91700" and g.evaluate("Object.keys(JSON.parse(localStorage.ecartes2)).length") >= 3)
-        g.goto(CRM + "/#/p/" + n[0]["id"]); g.wait_for_selector("#message"); m = g.input_value("#message"); verifie("message complet", m.startswith("Bonjour") and "{" not in m and n[0]["lien"] in m); photo(g, "r3-fiche")
+        g.goto(CRM + "/#/p/" + n[0]["id"]); g.wait_for_selector("#message"); m = g.input_value("#message"); verifie("message complet", m.startswith(("Bonjour", "Bonsoir")) and "{" not in m and n[0]["lien"] in m); photo(g, "r3-fiche")
         for v in ("", "chercher", "prospects", "reglages", "ajouter", "p/" + n[0]["id"]):
             for l in (320, 390, 1440): g.set_viewport_size({"width": l, "height": 800}); g.goto(f"{CRM}/#/{v}"); g.reload(); g.wait_for_selector("h1"); large(g) or verifie(f"rien ne dépasse, page « {v} » à {l} px", False)
         verifie("aucune erreur", not erreurs); erreurs and print(erreurs)
