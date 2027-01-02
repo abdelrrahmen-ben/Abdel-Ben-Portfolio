@@ -96,7 +96,7 @@ const SITE = {
       "integrable": true,
       "capture": "/images/demo-duval-carte.webp",
       "captureLongue": "/images/demo-duval-page.webp",
-      "captureLongueTaille": [1200, 6500]
+      "captureLongueTaille": [1200, 6788]
     },
     {
       "id": "garnier",
