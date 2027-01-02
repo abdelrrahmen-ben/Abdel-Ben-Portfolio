@@ -275,11 +275,20 @@ async function groupes(base) {
   return { r, g: aFaire(results, jourParis(Date.now()), jourParis, Number(r.relances_max)) };
 }
 const sansContact = (t) => t.replace(/\S+@\S+|\+?\d(?:[ .-]?\d){8,}/g, "…");
+/* Ce que le propriétaire a déjà dit à Claude de ses messages, toutes fiches confondues, sans le nom ni le lien des personnes : c'est ainsi qu'il progresse.
+   shortcut: une remarque disparaît avec sa fiche, et seules les 30 dernières servent ; une table à part si cela manque. */
+async function remarques(base) {
+  const { results } = await base.prepare("SELECT e.consigne, e.brouillon, e.message, p.prenom, p.nom, p.entreprise FROM echanges e JOIN prospects p ON p.id = e.prospect_id WHERE e.consigne <> '' AND e.message <> '' ORDER BY e.id DESC LIMIT 30").all();
+  return results.reverse().map((e) => {
+    const anonyme = (t) => [e.entreprise, e.prenom, e.nom].filter(Boolean).reduce((s, n) => s.replaceAll(n, "…"), sansContact(t.replace(/https?:\S+/g, "…")));
+    return { remarque: anonyme(e.consigne), message_avant: anonyme(e.brouillon), message_apres: anonyme(e.message) };
+  });
+}
 async function relances(base, ids) {
   const { r, g } = await groupes(base), jour = jourParis(Date.now());
   const fiches = aPreparer(g).filter((p) => ids.includes(p.id)).map(presenter);
   return {
-    a_relancer: aPreparer(g).length,
+    a_relancer: aPreparer(g).length, remarques_d_abdel: await remarques(base),
     relances: fiches.map((p) => {
       const essai = essaiEmail(p, jour, jourParis, Number(r.relances_max));
       const modele = essai ? r.modele_email : p.derniere_visite ? r[modeleVu(p)] : r.modele_relance;
@@ -307,7 +316,7 @@ async function aRepondre(base, e) {
   const p = await lire(base, e.prospect_id), r = await reglages(base), f = presenter(p);
   const { results } = await base.prepare("SELECT recu, consigne, message, le FROM echanges WHERE prospect_id = ? AND id < ? AND message <> '' ORDER BY id DESC LIMIT 10").bind(p.id, e.id).all();
   return {
-    il_a_ecrit: sansContact(e.recu), modification_demandee_par_abdel: e.consigne, message_a_modifier: e.brouillon,
+    il_a_ecrit: sansContact(e.recu), modification_demandee_par_abdel: e.consigne, message_a_modifier: e.brouillon, remarques_d_abdel: await remarques(base),
     echanges_precedents: results.reverse().map((x) => ({ le: x.le, il_a_ecrit: sansContact(x.recu), modification: x.consigne, message_prepare: x.message })),
     premier_message: ecrire(p.variante === "S" ? r.modele_site : p.variante === "B" && r.modele_b || r.modele, f), premier_message_envoye: !!p.message_envoye_le, relances_faites: p.relances,
     prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site_actuel: p.site, notes: sansContact(p.notes), statut: STATUTS[p.statut],

@@ -447,12 +447,12 @@ function afficherFiche(p, texteSaisi) {
   });
   if (echange.attend) guetter();
   const sonTexte = el("textarea", { id: "recu", rows: 3, maxLength: 2000, placeholder: "Collez ou tapez son message ici", value: echange.arrete ? echange.recu : "" });
-  const changement = el("input", { id: "changement", maxLength: 500, placeholder: "Plus court, sans parler de prix…", autocomplete: "off" });
+  const changement = el("input", { id: "changement", maxLength: 500, placeholder: "Trop long. Ou : très bien, garde ce ton.", autocomplete: "off" });
   const repondreIA = ctx.claude && p.message_envoye_le && !echange.attend && el("div", { className: "ia" }, el("label", { htmlFor: "recu" }, "Il vous a répondu ?"), sonTexte,
     el("button", { type: "button", className: "bouton large", onclick: demanderIA(() => ({ recu: sonTexte.value })) }, "Répondre avec l'IA"));
-  const modifierIA = ctx.claude && !echange.attend && el("details", { className: "ia", open: !!echange.message }, el("summary", {}, "Modifier ce message avec l'IA"),
-    el("label", { htmlFor: "changement" }, "Que faut-il changer ?"), changement,
-    el("button", { type: "button", className: "bouton", onclick: demanderIA(() => ({ consigne: changement.value, brouillon: zone.value })) }, "Modifier"));
+  const modifierIA = ctx.claude && !echange.attend && el("details", { className: "ia", open: !!echange.message }, el("summary", {}, "Corriger l'IA sur ce message"),
+    el("label", { htmlFor: "changement" }, "Qu'est-ce qui est bien, ou à changer ?"), changement, el("small", {}, "Elle retient vos remarques pour les prochains messages."),
+    el("button", { type: "button", className: "bouton", onclick: demanderIA(() => ({ consigne: changement.value, brouillon: zone.value })) }, "Dire à l'IA"));
   let dernierCanal = p.telephone && !mail ? "whatsapp" : "email";
   const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail && !pret ? 4 : 11, value: texteSaisi ?? (echange.message ? saluer(echange.message, heure()) : modele) });
   const confirmer = el("div", { className: "confirmer", hidden: true });
