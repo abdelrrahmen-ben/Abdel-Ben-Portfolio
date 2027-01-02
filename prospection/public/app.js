@@ -373,11 +373,13 @@ async function chercher() {
 /* ---------- Fiche ---------- */
 async function fiche(id) {
   const n = ++rendu;
-  const [p, c] = await Promise.all([api("prospects/" + id), api("contexte")]);
+  const [p, c, e] = await Promise.all([api("prospects/" + id), api("contexte"), api(`prospects/${id}/reponse`)]);
   if (n !== rendu) return;
-  ctx = c;
+  ctx = c; echange = e;
   afficherFiche(p);
 }
+
+let echange = {}; // dernier message demandé à Claude pour la fiche ouverte
 
 const CANAUX = { whatsapp: "WhatsApp", sms: "SMS", email: "email" };
 const evenement = (x) => ({ message: () => `Message envoyé par ${CANAUX[x.detail]}`, relance: () => `Relance envoyée par ${CANAUX[x.detail]}`, visite: () => "Démo consultée",
@@ -390,6 +392,7 @@ function afficherFiche(p, texteSaisi) {
     const ancien = p.lien;
     const nouveau = await api(`prospects/${p.id}${chemin}`, methode, corps);
     if (chemin === "/envoye" || corps?.action === "desactiver" || etape(nouveau) !== etape(p)) garde = undefined; // le modèle suivant prend la place
+    if (chemin === "/envoye") echange = {};
     ctx = await api("contexte");
     if (location.hash === "#/p/" + p.id) afficherFiche(nouveau, garde?.replaceAll(ancien, nouveau.lien));
     if (texte) dire(texte);
@@ -424,8 +427,34 @@ function afficherFiche(p, texteSaisi) {
     : epuise ? "Toutes les relances prévues sont faites : il est rangé dans Suivi, « Pas répondu »."
       : ecritAujourdhui ? "Vous lui avez déjà écrit aujourd'hui."
         : p.relance_le > ctx.jour ? `Relance prévue ${enLettres(p.relance_le)}.` : "";
+  /* Répondre avec l'IA : Claude écrit, vous relisez, vous envoyez. */
+  const actuel = location.hash, attenteIA = el("p", { className: "attente", role: "status" }, "Claude écrit votre message. Comptez 30 secondes environ…");
+  const guetter = () => setTimeout(async () => {
+    if (!attenteIA.isConnected || location.hash !== actuel) return;
+    const e = await api(`prospects/${p.id}/reponse`).catch(() => echange); // coupure de réseau : on réessaie
+    if (e.attend) return guetter();
+    const nouveau = await api("prospects/" + p.id).catch(() => p);
+    if (!attenteIA.isConnected) return;
+    echange = e;
+    afficherFiche(nouveau);
+    e.message ? dire("Le message est prêt") : dire("Claude n'a pas répondu. Réessayez.", true);
+  }, 2500);
+  const demanderIA = (corps) => action(async () => {
+    const e = await api(`prospects/${p.id}/reponse`, "POST", corps()), nouveau = await api("prospects/" + p.id);
+    if (location.hash !== actuel) return;
+    echange = e;
+    afficherFiche(nouveau);
+  });
+  if (echange.attend) guetter();
+  const sonTexte = el("textarea", { id: "recu", rows: 3, maxLength: 2000, placeholder: "Collez ou tapez son message ici", value: echange.arrete ? echange.recu : "" });
+  const changement = el("input", { id: "changement", maxLength: 500, placeholder: "Plus court, sans parler de prix…", autocomplete: "off" });
+  const repondreIA = ctx.claude && p.message_envoye_le && !echange.attend && el("div", { className: "ia" }, el("label", { htmlFor: "recu" }, "Il vous a répondu ?"), sonTexte,
+    el("button", { type: "button", className: "bouton large", onclick: demanderIA(() => ({ recu: sonTexte.value })) }, "Répondre avec l'IA"));
+  const modifierIA = ctx.claude && !echange.attend && el("details", { className: "ia", open: !!echange.message }, el("summary", {}, "Modifier ce message avec l'IA"),
+    el("label", { htmlFor: "changement" }, "Que faut-il changer ?"), changement,
+    el("button", { type: "button", className: "bouton", onclick: demanderIA(() => ({ consigne: changement.value, brouillon: zone.value })) }, "Modifier"));
   let dernierCanal = p.telephone && !mail ? "whatsapp" : "email";
-  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail && !pret ? 4 : 11, value: texteSaisi ?? modele });
+  const zone = el("textarea", { id: "message", rows: quoi === "relance" && p.derniere_visite && !dernier && !mail && !pret ? 4 : 11, value: texteSaisi ?? (echange.message ? saluer(echange.message, heure()) : modele) });
   const confirmer = el("div", { className: "confirmer", hidden: true });
   const envoi = (canal, titre, manque) => {
     const possible = liensEnvoi(p, "")[canal];
@@ -450,8 +479,10 @@ function afficherFiche(p, texteSaisi) {
         el("button", { type: "button", className: "bouton", onclick: action(() => maj("", "PATCH", { statut: "discussion" }, "Relances arrêtées")) }, "Il a répondu"),
         el("button", { type: "button", className: "bouton", onclick: action(async () => { if (confirm(`${p.entreprise} a dit non ? Vous ne pourrez plus lui écrire et son lien sera coupé.`)) await maj("", "PATCH", { statut: "ne_plus" }, "Ne sera plus contacté"); }) }, "Il a dit non")),
       conseil && el("p", { className: "attente" }, conseil),
-      pret && el("p", { className: "attente" }, "Claude a écrit ce message pour cette personne. Relisez-le avant de l'envoyer."),
-      el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : annonce ? "Votre message" : dernier ? "Dernier message" : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone,
+      echange.attend ? attenteIA : repondreIA,
+      echange.message && el("p", { className: "attente" }, "Claude a écrit ce message. Relisez-le avant de l'envoyer.", echange.conseil && el("span", { className: "conseil" }, echange.conseil)),
+      pret && !echange.message && el("p", { className: "attente" }, "Claude a écrit ce message pour cette personne. Relisez-le avant de l'envoyer."),
+      el("label", { htmlFor: "message" }, quoi === "premier" ? "Premier message" + (lettre === "S" ? ", site à améliorer" : ctx.reglages.modele_b ? `, version ${lettre}` : "") : annonce ? "Votre message" : dernier ? "Dernier message" : quoi === "relance" ? `Relance ${p.relances + 1}${epuise ? "" : ` sur ${ctx.reglages.relances_max}`}` : "Votre message"), zone, modifierIA,
       !p.demo_active && el("p", { className: "alerte" }, "Le lien de démo est désactivé : réactivez-le avant d'envoyer."),
       !p.telephone && !p.email && el("p", { className: "alerte" }, "Ajoutez un téléphone ou un email pour envoyer le message."),
       estFixe(p.telephone) && !mail && el("p", { className: "doux" }, "Numéro fixe : WhatsApp et SMS ne marcheront sans doute pas."),
@@ -615,5 +646,13 @@ addEventListener("visibilitychange", () => {
   const message = document.getElementById("message"); // fiche ouverte l'après-midi, envoyée le soir
   if (!document.hidden && message) message.value = saluer(message.value, heure());
 });
+/* iPhone : au retour des SMS ou de WhatsApp, la barre du bas reste parfois coincée à la hauteur du clavier.
+   On ferme le clavier en partant, et on force l'écran à se replacer en revenant. */
+const replacer = () => {
+  const barre = document.querySelector(".entete");
+  barre.style.display = "none"; void barre.offsetHeight; barre.style.display = "";
+  scrollBy(0, 1); scrollBy(0, -1);
+};
+addEventListener("visibilitychange", () => { if (document.hidden) document.activeElement?.blur(); else if (tactile()) { replacer(); setTimeout(replacer, 400); } });
 addEventListener("visibilitychange", () => { if (!document.hidden && ["", "suivi"].includes(vueActive())) VUES[vueActive()]().catch((e) => dire(e.message, true)); });
 aller();

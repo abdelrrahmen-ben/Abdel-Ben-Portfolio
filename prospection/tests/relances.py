@@ -105,7 +105,7 @@ with sync_playwright() as pw:
         # Comparaison
         verifie("réglages faux refusés", api("contexte", "PUT", {**garde, "relance_jours": "", "modele_b": "sans lien"})[1].get("champs", {}).keys() == {"relance_jours", "modele_b"})
         api("contexte", "PUT", {**garde, "modele_b": "Version courte pour {entreprise} : {lien}"})
-        b = next(i for i in (creer(f"Essai{k}", f"4{k}") for k in range(9)) if int(i[0], 16) % 2)
+        b = next(i for i in (creer(f"Essai{k}", f"{40 + k}") for k in range(30)) if int(i[0], 16) % 2)
         fiche(b); pg.wait_for_selector("#message"); verifie("version B montrée", pg.input_value("#message").startswith("Version courte pour Essai") and pg.locator("text=version B").count() == 1)
         avant = {x["variante"]: x["envoyes"] for x in api("comparaison")[1]}
         pg.evaluate("window.open = () => {}"); pg.click("text=Ouvrir dans WhatsApp"); pg.click("text=C'est envoyé"); pg.wait_for_selector("text=Envoi enregistré")

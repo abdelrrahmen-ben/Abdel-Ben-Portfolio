@@ -156,3 +156,8 @@ main ol { display: grid; gap: 8px; padding-left: 22px; }
 .jours :is(th, td):not(:first-child) { padding-right: 0; text-align: right; }
 @media (max-width: 374px) { .jours { font-size: 12px; } }
 @media (min-width: 48rem) { .mesures { grid-template-columns: repeat(4, 1fr); } .bascule { max-width: 320px; width: 100%; } }
+.ia { display: grid; gap: 10px; width: 100%; }
+.conseil { display: block; margin-top: 6px; font-weight: 600; }
+.colonnes section details.ia { padding: 0 14px; background: none; border-radius: 12px; }
+.colonnes section details.ia[open] { padding-bottom: 14px; }
+.ia[open] summary ~ * { margin-top: 10px; }

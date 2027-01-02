@@ -69,12 +69,30 @@ try:
     sql("DELETE FROM candidats WHERE siret LIKE '9990000000%' AND verdict = ''"); appel("api/claude", "POST", {"ville": "Essai", "chercher": True})
     a = {"siret": SIRETS[6], "entreprise": "Essai Claude 6", "ville": "Lyon", "telephone": "0600000106", "site": "", "raison": "Aucun site."}
     verifie("ajout sans portable refusé", robot("ajout", {**a, "telephone": "0478000000"})[0] == 400); verifie("ajout par Claude", robot("ajout", a)[0] == 200 and trouve(6)["statut"] == "demo_generee"); robot("fin", {})
+    # Répondre avec l'IA.
+    avant = len(recus); s, d = appel(f"api/prospects/{i}/reponse", "POST", {"recu": "Pas top, rappelez au 06 12 34 56 78"})
+    verifie("réponse demandée : Claude lancé, relances arrêtées", s == 200 and d["attend"] and len(recus) == avant + 1 and appel(f"api/prospects/{i}")[1]["statut"] == "discussion" and "Pas top" not in recus[-1][1])
+    l = robot("liste")[1]; x = l["reponse"]
+    verifie("Claude reçoit son message, sans téléphone ni email", list(l) == ["reponse"] and x["il_a_ecrit"].startswith("Pas top") and not any(m in json.dumps(l) for m in ("06 12", "0600000100", "a@b")))
+    verifie("clé de réponse : rien d'autre ne s'ouvre", robot("ajout", {"siret": SIRETS[5]})[0] == 404 and robot("fin", {})[0] == 404)
+    verifie("lien étranger refusé, vitrine permise", robot("reponse", {"message": "Voyez https://ailleurs.fr"})[0] == 400)
+    verifie("réponse rendue une seule fois", robot("reponse", {"message": "Merci pour votre franchise. Qu'est-ce qui vous a le moins plu ?", "conseil": "Il a regardé."})[0] == 200 and robot("reponse", {"message": "Encore un message."})[0] == 401)
+    verifie("demande vide refusée", appel(f"api/prospects/{i}/reponse", "POST", {})[0] == 400)
+    statut[0] = 429; verifie("limite : expliquée, l'ancien message reste", appel(f"api/prospects/{i}/reponse", "POST", {"consigne": "x"})[0] == 502 and appel(f"api/prospects/{i}/reponse")[1]["message"].startswith("Merci")); statut[0] = 200
     with sync_playwright() as pw:
         nav = pw.chromium.launch(); g = nav.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True).new_page(); g.set_default_timeout(25000)
         err = []; g.on("pageerror", lambda e: err.append(str(e))); photo = lambda n: sortie and g.screenshot(path=f"{sortie}/{n}.png")
         large = lambda: not g.evaluate("document.documentElement.scrollWidth > innerWidth")
         g.goto(CRM + "/#/chercher"); g.wait_for_selector("text=Claude a fini"); verifie("bilan affiché", large())
-        g.goto(CRM + "/#/p/" + i); g.wait_for_selector("text=Claude a écrit ce message"); photo("c0-relance"); verifie("relance personnalisée affichée, modifiable", g.input_value("#message").replace("Bonsoir", "Bonjour") == texte and large()); g.goto(CRM + "/#/chercher")
+        j = trouve(2)["id"]; appel(f"api/prospects/{j}/envoye", "POST", {"canal": "whatsapp"}); sql(f"UPDATE prospects SET message_prepare = 'Bonjour, une relance.', prepare_le = '2099-01-01' WHERE id = '{j}'")
+        g.goto(CRM + "/#/p/" + j); g.wait_for_selector("text=Claude a écrit ce message pour cette personne"); verifie("relance personnalisée affichée", g.input_value("#message").endswith("une relance.") and large())
+        g.goto(CRM + "/#/p/" + i); g.wait_for_selector("text=Claude a écrit ce message"); photo("c0-reponse"); verifie("réponse et conseil affichés", g.input_value("#message").startswith("Merci") and g.locator("text=Il a regardé.").is_visible() and large())
+        g.fill("#changement", "plus court"); g.locator("details.ia button").click(); g.wait_for_selector("text=Claude écrit votre message"); photo("c0-attente")
+        x = robot("liste")[1]["reponse"]; verifie("modification : texte et demande transmis", x["modification_demandee_par_abdel"] == "plus court" and x["message_a_modifier"].startswith("Merci") and x["echanges_precedents"][0]["message_prepare"].startswith("Merci"))
+        robot("reponse", {"message": "Merci. Qu'est-ce qui vous a déplu ?", "conseil": ""}); g.wait_for_selector("text=Le message est prêt"); verifie("nouveau message arrivé tout seul", g.input_value("#message").startswith("Merci. Qu") and large()); g.reload(); g.wait_for_selector("#recu")
+        g.fill("#recu", "Les couleurs"); g.click("text=Répondre avec l'IA"); g.wait_for_selector("text=Claude écrit votre message"); robot("reponse", {"message": "D'accord, les couleurs. Lesquelles ?"}); g.wait_for_selector("text=Le message est prêt")
+        g.evaluate("Object.defineProperty(document, 'hidden', {value: false, configurable: true}); dispatchEvent(new Event('visibilitychange'))"); verifie("retour : barre du bas en bas", g.evaluate("Math.abs(document.querySelector('.entete').getBoundingClientRect().bottom - innerHeight) < 2"))
+        g.click("text=Personne recontactée"); g.wait_for_selector("text=Recontact enregistré"); verifie("message parti : place au suivant", g.input_value("#message") == ""); g.goto(CRM + "/#/chercher")
         # Moteur en panne : la demande arrive, sur les deux pages.
         g.route("**/api/web", lambda r: r.fulfill(status=429, json={"erreur": "Le moteur refuse."}))
         g.route("**/api/claude", lambda r: r.continue_(post_data=json.dumps({**r.request.post_data_json, "ville": "Essai", "fiches": [f(8)] if r.request.post_data_json.get("fiches") else []})) if r.request.method == "POST" else r.continue_())

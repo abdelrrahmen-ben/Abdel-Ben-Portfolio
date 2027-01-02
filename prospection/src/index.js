@@ -4,7 +4,7 @@
 import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
-import { claudeActif, lancer, passage, robot, suivi } from "./claude.js";
+import { claudeActif, demanderReponse, derniereReponse, lancer, passage, robot, suivi } from "./claude.js";
 import { EN_ATTENTE, REPONSES, aFaire, aPreparer, ecrire, essaiEmail, etape, modeleVu, moisAvant, parEmail } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
@@ -274,6 +274,7 @@ async function groupes(base) {
   const r = await reglages(base), { results } = await base.prepare(FICHE).all();
   return { r, g: aFaire(results, jourParis(Date.now()), jourParis, Number(r.relances_max)) };
 }
+const sansContact = (t) => t.replace(/\S+@\S+|\+?\d(?:[ .-]?\d){8,}/g, "…");
 async function relances(base, ids) {
   const { r, g } = await groupes(base), jour = jourParis(Date.now());
   const fiches = aPreparer(g).filter((p) => ids.includes(p.id)).map(presenter);
@@ -282,19 +283,53 @@ async function relances(base, ids) {
     relances: fiches.map((p) => {
       const essai = essaiEmail(p, jour, jourParis, Number(r.relances_max));
       const modele = essai ? r.modele_email : p.derniere_visite ? r[modeleVu(p)] : r.modele_relance;
-      return { id: p.id, prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site: p.site, notes: p.notes.replace(/\S+@\S+|\+?\d(?:[ .-]?\d){8,}/g, "…"), canal: essai || parEmail(p) ? "email" : "whatsapp", demo_ouverte: !!p.derniere_visite,
+      return { id: p.id, prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site: p.site, notes: sansContact(p.notes), canal: essai || parEmail(p) ? "email" : "whatsapp", demo_ouverte: !!p.derniere_visite,
         relances_deja_faites: p.relances, jours_depuis: Math.round((Date.parse(jour) - Date.parse(jourParis(p.dernier_message))) / 864e5), lien: p.lien, exemple: ecrire(modele, p), deja_envoye_a_ne_pas_repeter: p.message_prepare };
     }),
   };
 }
+function refuser(texte, min, liens) {
+  if (texte.length < min || texte.length > 900 || /[{}[\]<>]/.test(texte)) return `Message de ${min} à 900 caractères, sans accolade ni crochet.`;
+  return /https?:|www\./i.test(liens.reduce((t, l) => t.replaceAll(l, ""), texte)) ? `Seuls liens permis : ${liens.join(" et ")}` : "";
+}
 async function ecrireRelance(base, id, message) {
   const p = await lire(base, id), texte = typeof message === "string" ? message.trim() : "";
   if (!p || etape(p) !== "relance") return erreur(409, "Cette personne ne doit plus être relancée.");
-  if (texte.length < 30 || texte.length > 900 || /[{}[\]<>]/.test(texte)) return erreur(400, "Message de 30 à 900 caractères, sans accolade ni crochet.");
-  const lien = presenter(p).lien;
-  if (/https?:|www\./i.test(texte.replaceAll(lien, ""))) return erreur(400, "Le seul lien permis est celui de sa démo.");
+  const refus = refuser(texte, 30, [presenter(p).lien]);
+  if (refus) return erreur(400, refus);
   await base.prepare("UPDATE prospects SET message_prepare = ?, prepare_le = ? WHERE id = ?").bind(texte, maintenant(), id).run();
   return reponse(200, { ok: true });
+}
+
+/* « Répondre avec l'IA » : ce que Claude reçoit pour une personne, sans téléphone ni email, et le texte qu'il rend. */
+const VITRINE = "https://abdelben.fr";
+async function aRepondre(base, e) {
+  const p = await lire(base, e.prospect_id), r = await reglages(base), f = presenter(p);
+  const { results } = await base.prepare("SELECT recu, consigne, message, le FROM echanges WHERE prospect_id = ? AND id < ? AND message <> '' ORDER BY id DESC LIMIT 10").bind(p.id, e.id).all();
+  return {
+    il_a_ecrit: sansContact(e.recu), modification_demandee_par_abdel: e.consigne, message_a_modifier: e.brouillon,
+    echanges_precedents: results.reverse().map((x) => ({ le: x.le, il_a_ecrit: sansContact(x.recu), modification: x.consigne, message_prepare: x.message })),
+    premier_message: ecrire(p.variante === "S" ? r.modele_site : p.variante === "B" && r.modele_b || r.modele, f), premier_message_envoye: !!p.message_envoye_le, relances_faites: p.relances,
+    prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site_actuel: p.site, notes: sansContact(p.notes), statut: STATUTS[p.statut],
+    demo_ouverte: !!p.derniere_visite, lien_demo: p.demo_active ? f.lien : "", vitrine: VITRINE,
+  };
+}
+async function ecrireReponse(base, e, d) {
+  const p = await lire(base, e.prospect_id), message = typeof d.message === "string" ? d.message.trim() : "";
+  if (["ne_plus", "gagne"].includes(p.statut)) return erreur(409, "Cette personne ne doit plus recevoir de message.");
+  const refus = refuser(message, 10, [presenter(p).lien, VITRINE]);
+  if (refus) return erreur(400, refus);
+  const conseil = typeof d.conseil === "string" ? d.conseil.replace(/\s+/g, " ").trim().slice(0, 300) : "";
+  await base.prepare("UPDATE echanges SET message = ?, conseil = ?, cle = '' WHERE id = ?").bind(message, conseil, e.id).run();
+  return reponse(200, { ok: true });
+}
+async function repondre(base, env, p, d, outils) {
+  if (["ne_plus", "gagne"].includes(p.statut)) return erreur(409, "Ce prospect ne doit plus recevoir de message de prospection.");
+  const refus = await demanderReponse(base, env, p, d, outils);
+  if (refus) return refus;
+  // Il a répondu : les relances s'arrêtent.
+  if (d.recu && etape(p) === "relance") await modifier(base, p, { statut: "discussion" });
+  return reponse(200, await derniereReponse(base, p));
 }
 
 async function api(requete, env, chemin) {
@@ -326,13 +361,15 @@ async function api(requete, env, chemin) {
     return reponse(200, results.map(presenter));
   }
   if (chemin === "prospects" && m === "POST") return creer(base, d);
-  const [, id, action] = chemin.match(/^prospects\/([0-9a-f-]{36})(?:\/(envoye|lien|historique))?$/) || [];
+  const [, id, action] = chemin.match(/^prospects\/([0-9a-f-]{36})(?:\/(envoye|lien|historique|reponse))?$/) || [];
   if (!id) return erreur(404, "Adresse inconnue.");
   const p = await lire(base, id);
   if (!p) return erreur(404, "Ce prospect n'existe plus.");
   if (action === "envoye" && m === "POST") return marquerEnvoye(base, p, d);
   if (action === "lien" && m === "POST") return changerLien(base, p, d);
   if (action === "historique" && m === "GET") return historique(base, p);
+  if (action === "reponse" && m === "GET") return reponse(200, await derniereReponse(base, p));
+  if (action === "reponse" && m === "POST") return repondre(base, env, p, d, { code, empreinte, origine: new URL(requete.url).origin });
   if (action) return erreur(405, "Action impossible.");
   if (m === "GET") return reponse(200, presenter(p));
   if (m === "PATCH") return modifier(base, p, d);
@@ -349,7 +386,7 @@ export default {
     let r;
     if (PUBLICS.test(pathname)) r = await env.ASSETS.fetch(requete);
     else if (pathname === "/chiffres") r = await chiffres(requete, env.BASE);
-    else if (pathname.startsWith("/robot/")) r = await robot(requete, env.BASE, pathname.slice(7), { empreinte, creer: (d) => creer(env.BASE, d), relances: (ids) => relances(env.BASE, ids), ecrireRelance: (id, m) => ecrireRelance(env.BASE, id, m) });
+    else if (pathname.startsWith("/robot/")) r = await robot(requete, env.BASE, pathname.slice(7), { empreinte, creer: (d) => creer(env.BASE, d), relances: (ids) => relances(env.BASE, ids), ecrireRelance: (id, m) => ecrireRelance(env.BASE, id, m), aRepondre: (e) => aRepondre(env.BASE, e), ecrireReponse: (e, d) => ecrireReponse(env.BASE, e, d) });
     else if (!(await autorise(requete, env))) r = await connexion(requete, env);
     else if (pathname.startsWith("/api/")) {
       try { r = await api(requete, env, pathname.slice(5)); }

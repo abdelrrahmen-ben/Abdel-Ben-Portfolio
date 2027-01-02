@@ -44,18 +44,45 @@ export async function passage(base, env, ids, outils) {
   return demarrer(base, env, { relancer: ids.slice(0, RELANCES) }, outils);
 }
 
+async function appeler(env, origine, cle) {
+  const r = await fetch(env.CLAUDE_URL, {
+    method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({ text: `Adresse : ${origine}/robot\nClé : ${cle}` }),
+    headers: { Authorization: `Bearer ${env.CLAUDE_JETON}`, "Content-Type": "application/json", "anthropic-version": "2023-06-01", "anthropic-beta": "experimental-cc-routine-2026-04-01" },
+  }).catch(() => null);
+  if (!r?.ok) console.error("Lancement de Claude", r?.status, (await r?.text().catch(() => ""))?.slice(0, 300));
+  return r;
+}
+
+/* « Répondre avec l'IA » : un lancement par message, avec sa propre clé, même si Claude vérifie des plombiers en même temps. */
+const ATTENTE = 5 * 60e3; // sans réponse après cinq minutes, Claude est considéré comme arrêté
+const attendu = (e) => !e.message && Date.now() - Date.parse(e.le) < ATTENTE;
+export async function demanderReponse(base, env, p, d, { code, empreinte, origine }) {
+  if (!claudeActif(env)) return erreur(409, "Claude n'est pas encore branché.");
+  const lu = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : ""), recu = lu(d.recu, 2000), consigne = lu(d.consigne, 500);
+  if (!recu && !consigne) return erreur(400, "Collez d'abord sa réponse, ou dites ce qu'il faut changer.");
+  const cle = code();
+  const { meta } = await base.prepare("INSERT INTO echanges (prospect_id, cle, recu, consigne, brouillon, le) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(p.id, await empreinte(cle), recu, consigne, recu ? "" : lu(d.brouillon, 1500), maintenant()).run();
+  const r = await appeler(env, origine, cle);
+  if (r?.ok) return null;
+  await base.prepare("DELETE FROM echanges WHERE id = ?").bind(meta.last_row_id).run();
+  return erreur(502, r?.status === 429 ? "Votre abonnement Claude a atteint sa limite. Réessayez plus tard." : [401, 403, 404].includes(r?.status) ? "Claude refuse la connexion : son jeton est à refaire." : "Claude ne répond pas. Réessayez.");
+}
+/* Le dernier message demandé, tant que rien n'est parti après lui. */
+export async function derniereReponse(base, p) {
+  const e = await base.prepare("SELECT * FROM echanges WHERE prospect_id = ? ORDER BY id DESC LIMIT 1").bind(p.id).first();
+  if (!e || (p.dernier_message && e.le < p.dernier_message)) return {};
+  return { attend: attendu(e), arrete: !e.message && !attendu(e), recu: e.recu, message: e.message, conseil: e.conseil };
+}
+
 async function demarrer(base, env, { chercher, ville = "", relancer = [] }, { code, empreinte, origine }) {
   const cle = code(), id = crypto.randomUUID();
   await base.batch([
     base.prepare("INSERT INTO lots (id, cle, chercher, ville, relancer, cree_le) VALUES (?, ?, ?, ?, ?, ?)").bind(id, await empreinte(cle), chercher ? 1 : 0, ville, relancer.length ? JSON.stringify(relancer) : "", maintenant()),
     base.prepare("UPDATE candidats SET lot = ? WHERE siret IN (SELECT siret FROM candidats WHERE verdict = '' ORDER BY le DESC, rowid LIMIT ?)").bind(id, PAR_LOT),
   ]);
-  const r = await fetch(env.CLAUDE_URL, {
-    method: "POST", signal: AbortSignal.timeout(20000), body: JSON.stringify({ text: `Adresse : ${origine}/robot\nClé : ${cle}` }),
-    headers: { Authorization: `Bearer ${env.CLAUDE_JETON}`, "Content-Type": "application/json", "anthropic-version": "2023-06-01", "anthropic-beta": "experimental-cc-routine-2026-04-01" },
-  }).catch(() => null);
+  const r = await appeler(env, origine, cle);
   if (!r?.ok) {
-    console.error("Lancement de Claude", r?.status, (await r?.text().catch(() => ""))?.slice(0, 300));
     await base.prepare("UPDATE lots SET fini_le = ? WHERE id = ?").bind(maintenant(), id).run();
     return erreur(502, r?.status === 429 ? "Votre abonnement Claude a atteint sa limite. Réessayez plus tard : les plombiers restent en attente." : [401, 403, 404].includes(r?.status) ? "Claude refuse la connexion : son jeton est à refaire." : "Claude ne répond pas. Réessayez : les plombiers restent en attente.");
   }
@@ -65,9 +92,15 @@ async function demarrer(base, env, { chercher, ville = "", relancer = [] }, { co
 }
 
 /* Ce que Claude peut faire avec sa clé, et rien d'autre. creer : la même porte d'entrée que l'interface (doublons et refus de contact compris). */
-export async function robot(requete, base, chemin, { empreinte, creer, relances, ecrireRelance }) {
-  const cle = requete.headers.get("Cle") || "";
-  const lot = /^[\w-]{22}$/.test(cle) && await base.prepare("SELECT * FROM lots WHERE cle = ?").bind(await empreinte(cle)).first();
+export async function robot(requete, base, chemin, { empreinte, creer, relances, ecrireRelance, aRepondre, ecrireReponse }) {
+  const cle = requete.headers.get("Cle") || "", hachee = /^[\w-]{22}$/.test(cle) && await empreinte(cle);
+  const echange = hachee && await base.prepare("SELECT * FROM echanges WHERE cle = ?").bind(hachee).first();
+  if (echange && attendu(echange)) {
+    if (chemin === "liste" && requete.method === "GET") return Response.json({ reponse: await aRepondre(echange) });
+    const d = chemin === "reponse" && requete.method === "POST" && await requete.json().catch(() => null);
+    return d && typeof d === "object" ? ecrireReponse(echange, d) : erreur(404, "Seuls /liste et /reponse sont permis.");
+  }
+  const lot = hachee && await base.prepare("SELECT * FROM lots WHERE cle = ?").bind(hachee).first();
   if (chemin === "fin" && lot?.fini_le) return Response.json({ ok: true }); // déjà fermé par la dernière réponse
   if (!vivant(lot || null)) return erreur(401, "Clé refusée ou expirée. Arrête-toi.");
   if (chemin === "liste" && requete.method === "GET") {

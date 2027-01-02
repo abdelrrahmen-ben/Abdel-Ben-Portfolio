@@ -102,6 +102,8 @@ Les plombiers écartés sont retenus deux mois dans le navigateur, pour ne pas l
 
 **Relances préparées par Claude.** Deux fois par jour (9 h et 15 h l'hiver), s'il y a quelqu'un à relancer, la même tâche écrit jusqu'à 40 messages personnalisés, visibles dans la fiche, et envoie une notification. Elle vérifie aussi 10 plombiers en attente. Rien n'est envoyé au prospect : c'est toujours vous.
 
+**Répondre avec l'IA.** Dans la fiche d'une personne déjà contactée : collez ce qu'elle a écrit, touchez « Répondre avec l'IA ». Claude prépare la réponse, souvent en moins d'une minute, avec un conseil. « Modifier ce message avec l'IA » la change selon votre demande. Les relances s'arrêtent, rien ne part tout seul. Ni téléphone ni email ne sont transmis.
+
 La consigne est dans `outils/consigne-claude.md` : la changer aussi dans la tâche. Test sans abonnement : `tests/claude.py`.
 
 La liste des .fr est dans `public/noms-fr.txt`. À refaire tous les deux ou trois mois : `sh outils/noms-fr.sh 202702` (année et mois), puis remettre en ligne.
