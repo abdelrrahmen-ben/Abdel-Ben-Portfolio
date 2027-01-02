@@ -70,6 +70,8 @@ export function aFaire(prospects, jour, jourDe, relancesMax) {
   return g;
 }
 
+// Il a vu sa démo : une question différente à chaque relance.
+export const modeleVu = (p) => (p.relances > 1 ? "modele_vu3" : p.relances ? "modele_vu2" : "modele_vu");
 /* La relance écrite par Claude, tant qu'aucun message n'est parti depuis. */
 export const messagePret = (p) => (etape(p) === "relance" && p.message_prepare && p.prepare_le > p.dernier_message ? p.message_prepare : "");
 /* Ceux à relancer aujourd'hui : on peut leur écrire, et pas encore de réponse. */

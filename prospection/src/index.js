@@ -5,7 +5,7 @@ import { WorkerEntrypoint, env as reglagesServeur } from "cloudflare:workers";
 import { autorise, connexion } from "./acces.js";
 import { ACTIVITES, AVANT_ENVOI, REGLAGES, SERVICES, SOURCES, STATUTS, celluleCsv, jourParis, jourPlus, norme, parHote, verifier } from "./regles.js";
 import { claudeActif, lancer, passage, robot, suivi } from "./claude.js";
-import { EN_ATTENTE, REPONSES, aFaire, aPreparer, aRelancer, ecrire, essaiEmail, etape, moisAvant, parEmail } from "../public/message.js";
+import { EN_ATTENTE, REPONSES, aFaire, aPreparer, ecrire, essaiEmail, etape, modeleVu, moisAvant, parEmail } from "../public/message.js";
 
 const PUBLICS = /^\/(style\.css|apple-touch-icon\.png|polices\/[\w.-]+)$/; // utiles à la page de connexion, sans aucune donnée
 const DEMO = reglagesServeur.ADRESSE_DEMO || "https://plomberie.abdelben.fr"; // autre adresse seulement dans .dev.vars
@@ -278,12 +278,12 @@ async function relances(base, ids) {
   const { r, g } = await groupes(base), jour = jourParis(Date.now());
   const fiches = aPreparer(g).filter((p) => ids.includes(p.id)).map(presenter);
   return {
-    a_relancer: aRelancer(g).length,
+    a_relancer: aPreparer(g).length,
     relances: fiches.map((p) => {
       const essai = essaiEmail(p, jour, jourParis, Number(r.relances_max));
-      const modele = essai ? r.modele_email : p.derniere_visite ? r.modele_vu : r.modele_relance;
+      const modele = essai ? r.modele_email : p.derniere_visite ? r[modeleVu(p)] : r.modele_relance;
       return { id: p.id, prenom: p.prenom, entreprise: p.entreprise, ville: p.ville, activite: p.activite, site: p.site, notes: p.notes.replace(/\S+@\S+|\+?\d(?:[ .-]?\d){8,}/g, "…"), canal: essai || parEmail(p) ? "email" : "whatsapp", demo_ouverte: !!p.derniere_visite,
-        relances_deja_faites: p.relances, jours_depuis: Math.round((Date.parse(jour) - Date.parse(jourParis(p.dernier_message))) / 864e5), lien: p.lien, exemple: ecrire(modele, p) };
+        relances_deja_faites: p.relances, jours_depuis: Math.round((Date.parse(jour) - Date.parse(jourParis(p.dernier_message))) / 864e5), lien: p.lien, exemple: ecrire(modele, p), deja_envoye_a_ne_pas_repeter: p.message_prepare };
     }),
   };
 }

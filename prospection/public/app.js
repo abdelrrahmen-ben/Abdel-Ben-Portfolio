@@ -1,4 +1,4 @@
-import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, messagePret, lisible, parEmail, saluer, suivi, variante, versWhatsapp } from "./message.js";
+import { aFaire, avecRefus, bilan, ecrire, essaiEmail, estFixe, etape, insiste, liensEnvoi, messagePret, lisible, modeleVu, parEmail, saluer, suivi, variante, versWhatsapp } from "./message.js";
 import { selectionner } from "./selection.js";
 import { siteDe } from "./sites.js";
 
@@ -411,7 +411,7 @@ function afficherFiche(p, texteSaisi) {
   /* Message */
   const quoi = etape(p), lettre = variante(p, ctx.reglages), dernier = insiste(p), annonce = quoi === "relance" && p.demo_active && p.coupure_le;
   const essai = essaiEmail(p, ctx.jour, jourDe, Number(ctx.reglages.relances_max)), mail = parEmail(p) || essai; // l'email passe devant WhatsApp
-  const modeleRelance = essai ? "modele_email" : dernier ? "modele_dernier" : p.derniere_visite ? "modele_vu" : "modele_relance";
+  const modeleRelance = essai ? "modele_email" : dernier ? "modele_dernier" : p.derniere_visite ? modeleVu(p) : "modele_relance";
   const brut = quoi === "libre" || annonce ? "" : ecrire(quoi === "relance" ? ctx.reglages[modeleRelance] : lettre === "S" ? ctx.reglages.modele_site : lettre === "B" ? ctx.reglages.modele_b || ctx.reglages.modele : ctx.reglages.modele, { ...p, jour: enLettres(ctx.coupure) }), pret = !annonce && !dernier && messagePret(p), texte = saluer(pret || brut, heure()), modele = mail && texte ? avecRefus(texte) : texte;
   const ecritAujourdhui = p.dernier_message && jourDe(p.dernier_message) === ctx.jour;
   const epuise = p.relances >= Number(ctx.reglages.relances_max);

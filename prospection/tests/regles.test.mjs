@@ -4,7 +4,7 @@ import { domaines, morte, numeroDe, officiels, parleDe, peutEtre, portableDe, po
 import test from "node:test";
 import assert from "node:assert/strict";
 import { celluleCsv, jourParis, jourPlus, norme, parHote, telephone, verifier, REGLAGES } from "../src/regles.js";
-import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail, messagePret, aPreparer, saluer } from "../public/message.js";
+import { aFaire, ecrire, estFixe, etape, suivi, variante, liensEnvoi, lisible, bilan, insiste, avecRefus, essaiEmail, parEmail, messagePret, aPreparer, saluer, modeleVu } from "../public/message.js";
 import { juger, preparer } from "../public/selection.js";
 import { autorise, connexion } from "../src/acces.js";
 import { casse, certifiee, metier, patron, plombier, horsBodacc } from "../public/registre.js";
@@ -307,4 +307,10 @@ test("bonsoir le soir, bonjour la journée", () => {
   assert.equal(saluer("Bonsoir, ça va ?", 9), "Bonjour, ça va ?");
   assert.equal(saluer("Bonjour,", 17), "Bonjour,"); assert.equal(saluer("Bonjour,", 2), "Bonsoir,");
   assert.equal(saluer("Merci. Bonjour à tous", 20), "Merci. Bonjour à tous"); assert.equal(saluer("", 20), "");
+});
+
+test("démo vue : jamais deux fois la même relance", () => {
+  const textes = [0, 1, 2].map((relances) => ecrire(REGLAGES[modeleVu({ relances })], { prenom: "Pedro", entreprise: "Essai" }));
+  assert.equal(new Set(textes).size, 3);
+  for (const t of textes) assert.ok(t.startsWith("Bonjour Pedro,") && !/[{}]/.test(t));
 });
